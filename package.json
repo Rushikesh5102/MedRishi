@@ -1,0 +1,32 @@
+{
+  "name": "medrishi",
+  "version": "0.2.0",
+  "private": true,
+  "description": "MedRishi — Next-Generation Pharmacy Management & Medicine Intelligence Platform",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:integration": "pnpm --filter @medrishi/api test:integration",
+    "db:generate": "pnpm --filter @medrishi/db db:generate",
+    "db:migrate": "pnpm --filter @medrishi/db db:migrate",
+    "db:migrate:deploy": "pnpm --filter @medrishi/db db:migrate:deploy",
+    "db:seed": "pnpm --filter @medrishi/db db:seed",
+    "infra:up": "docker compose up -d postgres redis",
+    "infra:down": "docker compose down"
+  },
+  "devDependencies": {
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "turbo": "^2.4.4",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

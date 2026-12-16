@@ -1,0 +1,258 @@
+'use client';
+
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  Building2,
+  FileText,
+  GitBranch,
+  LayoutDashboard,
+  LogOut,
+  Moon,
+  Shield,
+  Sun,
+  Users,
+} from 'lucide-react';
+import type { PermissionKey, TenantSessionProfile } from '@medrishi/types';
+import { Badge, Button, LoadingState, Select } from '@medrishi/ui';
+import { apiRequest } from '@/lib/api';
+import { useTheme } from './theme-provider';
+
+const TENANT_TOKEN_KEY = 'medrishi_tenant_access_token';
+const TENANT_BRANCH_KEY = 'medrishi_tenant_active_branch';
+
+interface TenantAuthContextValue {
+  token: string | null;
+  profile: TenantSessionProfile | null;
+  activeBranchId: string | null;
+  setActiveBranchId: (branchId: string) => void;
+  setSession: (token: string, profile?: TenantSessionProfile) => void;
+  hasPermission: (perm: PermissionKey) => boolean;
+  logout: () => Promise<void>;
+}
+
+const TenantAuthContext = createContext<TenantAuthContextValue>({
+  token: null,
+  profile: null,
+  activeBranchId: null,
+  setActiveBranchId: () => {},
+  setSession: () => {},
+  hasPermission: () => false,
+  logout: async () => {},
+});
+
+export function useTenantAuth() {
+  return useContext(TenantAuthContext);
+}
+
+export function PharmacyShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { theme, toggleTheme } = useTheme();
+  const [token, setToken] = useState<string | null>(null);
+  const [profile, setProfile] = useState<TenantSessionProfile | null>(null);
+  const [activeBranchId, setActiveBranchState] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+
+  const setActiveBranchId = useCallback((branchId: string) => {
+    window.sessionStorage.setItem(TENANT_BRANCH_KEY, branchId);
+    setActiveBranchState(branchId);
+  }, []);
+
+  const setSession = useCallback((newToken: string, initialProfile?: TenantSessionProfile) => {
+    window.sessionStorage.setItem(TENANT_TOKEN_KEY, newToken);
+    setToken(newToken);
+    if (initialProfile) {
+      setProfile(initialProfile);
+      const firstBranch = initialProfile.branches[0]?.id ?? null;
+      if (firstBranch) {
+        window.sessionStorage.setItem(TENANT_BRANCH_KEY, firstBranch);
+        setActiveBranchState(firstBranch);
+      }
+    }
+  }, []);
+
+  const hasPermission = useCallback(
+    (perm: PermissionKey) => Boolean(profile?.permissions.includes(perm)),
+    [profile],
+  );
+
+  const logout = useCallback(async () => {
+    const activeToken = window.sessionStorage.getItem(TENANT_TOKEN_KEY);
+    if (activeToken) {
+      try {
+        await apiRequest('/app/auth/logout', { method: 'POST', token: activeToken });
+      } catch {
+        // Proceed with local clear
+      }
+    }
+    window.sessionStorage.removeItem(TENANT_TOKEN_KEY);
+    window.sessionStorage.removeItem(TENANT_BRANCH_KEY);
+    setToken(null);
+    setProfile(null);
+    setActiveBranchState(null);
+    router.push('/app/login');
+  }, [router]);
+
+  useEffect(() => {
+    if (pathname === '/app/login') {
+      setReady(true);
+      return;
+    }
+
+    const stored = window.sessionStorage.getItem(TENANT_TOKEN_KEY);
+    if (!stored) {
+      router.replace('/app/login');
+      return;
+    }
+
+    setToken(stored);
+    apiRequest<TenantSessionProfile>('/app/auth/me', { token: stored })
+      .then((me) => {
+        setProfile(me);
+        const savedBranch = window.sessionStorage.getItem(TENANT_BRANCH_KEY);
+        const validSaved = savedBranch && me.allowedBranchIds.includes(savedBranch);
+        setActiveBranchState(validSaved ? savedBranch : me.allowedBranchIds[0] ?? null);
+        setReady(true);
+      })
+      .catch(async () => {
+        try {
+          const refreshed = await apiRequest<{ accessToken: string }>('/app/auth/refresh', {
+            method: 'POST',
+          });
+          window.sessionStorage.setItem(TENANT_TOKEN_KEY, refreshed.accessToken);
+          setToken(refreshed.accessToken);
+          const me = await apiRequest<TenantSessionProfile>('/app/auth/me', {
+            token: refreshed.accessToken,
+          });
+          setProfile(me);
+          setActiveBranchState(me.allowedBranchIds[0] ?? null);
+          setReady(true);
+        } catch {
+          window.sessionStorage.removeItem(TENANT_TOKEN_KEY);
+          router.replace('/app/login');
+        }
+      });
+  }, [pathname, router]);
+
+  if (pathname === '/app/login') {
+    return (
+      <TenantAuthContext.Provider
+        value={{ token, profile, activeBranchId, setActiveBranchId, setSession, hasPermission, logout }}
+      >
+        {children}
+      </TenantAuthContext.Provider>
+    );
+  }
+
+  if (!ready || !profile) {
+    return <LoadingState label="Loading pharmacy workspace..." />;
+  }
+
+  const navItems: Array<{ href: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: PermissionKey }> = [
+    { href: '/app/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { href: '/app/branches', label: 'Branches', icon: GitBranch },
+    { href: '/app/employees', label: 'Employees', icon: Users, perm: 'employees.manage' },
+    { href: '/app/roles', label: 'Roles & Permissions', icon: Shield, perm: 'roles.manage' },
+    { href: '/app/audit-logs', label: 'Audit Logs', icon: FileText, perm: 'audit.view' },
+  ];
+
+  return (
+    <TenantAuthContext.Provider
+      value={{ token, profile, activeBranchId, setActiveBranchId, setSession, hasPermission, logout }}
+    >
+      <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
+        <aside className="hidden w-64 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 md:flex">
+          <div className="flex items-center gap-2.5 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+            <Building2 className="h-5 w-5 text-teal-600" />
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold">{profile.organizationName}</div>
+              <div className="text-[11px] text-slate-500">MedRishi Pharmacy OS</div>
+            </div>
+          </div>
+
+          <nav className="flex-1 space-y-1 px-3 py-4">
+            {navItems
+              .filter((item) => !item.perm || hasPermission(item.perm))
+              .map((item) => {
+                const Icon = item.icon;
+                const active = pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                      active
+                        ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300'
+                        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {item.label}
+                  </Link>
+                );
+              })}
+
+            <div className="pt-6">
+              <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Upcoming Modules
+              </div>
+              <div className="mt-2 space-y-1 px-3 text-xs text-slate-500">
+                <div className="flex justify-between py-1"><span>POS & Billing</span><span>Phase 3</span></div>
+                <div className="flex justify-between py-1"><span>Inventory & FEFO</span><span>Phase 3</span></div>
+                <div className="flex justify-between py-1"><span>Purchases & GST</span><span>Phase 3</span></div>
+                <div className="flex justify-between py-1"><span>Medicine Intel</span><span>Phase 4</span></div>
+                <div className="flex justify-between py-1"><span>OCR & Gmail</span><span>Phase 5</span></div>
+              </div>
+            </div>
+          </nav>
+
+          <div className="border-t border-slate-200 p-4 text-xs dark:border-slate-800">
+            <div className="truncate font-semibold">{profile.fullName}</div>
+            <div className="truncate text-slate-500">{profile.email}</div>
+            <div className="mt-2 flex flex-wrap gap-1">
+              {profile.roles.slice(0, 2).map((r, idx) => (
+                <Badge key={`${r.roleId}-${idx}`} tone="info">
+                  {r.roleName}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        </aside>
+
+        <div className="flex flex-1 flex-col">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3 dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-medium text-slate-500">Active Branch:</span>
+              <Select
+                aria-label="Branch selector"
+                className="h-9 w-64 text-xs"
+                value={activeBranchId ?? ''}
+                onChange={(e) => setActiveBranchId(e.target.value)}
+              >
+                {profile.branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.code} — {b.name} ({b.city})
+                  </option>
+                ))}
+              </Select>
+              <Badge tone="neutral">{profile.branchAccessScope}</Badge>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={toggleTheme} aria-label="Toggle theme">
+                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </Button>
+              <Button variant="outline" size="sm" onClick={logout}>
+                <LogOut className="h-3.5 w-3.5" /> Sign Out
+              </Button>
+            </div>
+          </header>
+
+          <main className="flex-1 p-6">{children}</main>
+        </div>
+      </div>
+    </TenantAuthContext.Provider>
+  );
+}

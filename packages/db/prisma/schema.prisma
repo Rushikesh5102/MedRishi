@@ -1,0 +1,443 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_OWNER_URL")
+  schemas  = ["platform", "tenant", "audit"]
+}
+
+// ============================================================================
+// PLATFORM SCHEMA — Developer Control Center & SaaS Operations
+// ============================================================================
+
+enum PlatformRoleCode {
+  SUPER_ADMIN
+  PLATFORM_ENGINEER
+  CATALOG_CURATOR
+  SUPPORT_AUDITED
+
+  @@schema("platform")
+}
+
+enum PlatformUserStatus {
+  ACTIVE
+  SUSPENDED
+
+  @@schema("platform")
+}
+
+model PlatformUser {
+  id                  String             @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  email               String             @unique @db.VarChar(255)
+  fullName            String             @map("full_name") @db.VarChar(120)
+  passwordHash        String             @map("password_hash") @db.Text
+  role                PlatformRoleCode
+  status              PlatformUserStatus @default(ACTIVE)
+  mfaEnabled          Boolean            @default(false) @map("mfa_enabled")
+  mfaSecretEncrypted  String?            @map("mfa_secret_encrypted") @db.Text
+  failedLoginAttempts Int                @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime?          @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt         DateTime?          @map("last_login_at") @db.Timestamptz(6)
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sessions      PlatformSession[]
+  announcements SystemAnnouncement[]
+
+  @@map("platform_users")
+  @@schema("platform")
+}
+
+model PlatformSession {
+  id               String    @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  familyId         String    @map("family_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash") @db.VarChar(64)
+  ipAddress        String?   @map("ip_address") @db.VarChar(64)
+  userAgent        String?   @map("user_agent") @db.VarChar(512)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user PlatformUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("platform_sessions")
+  @@schema("platform")
+}
+
+model FeatureFlag {
+  id                String   @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  key               String   @unique @db.VarChar(100)
+  description       String?  @db.VarChar(300)
+  enabledGlobally   Boolean  @default(false) @map("enabled_globally")
+  rolloutConfigJson Json     @default("{}") @map("rollout_config_json")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("feature_flags")
+  @@schema("platform")
+}
+
+model SystemAnnouncement {
+  id              String    @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  title           String    @db.VarChar(160)
+  body            String    @db.Text
+  severity        String    @default("INFO") @db.VarChar(20)
+  isActive        Boolean   @default(true) @map("is_active")
+  startsAt        DateTime  @default(now()) @map("starts_at") @db.Timestamptz(6)
+  endsAt          DateTime? @map("ends_at") @db.Timestamptz(6)
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  createdBy PlatformUser @relation(fields: [createdByUserId], references: [id])
+
+  @@map("system_announcements")
+  @@schema("platform")
+}
+
+// ============================================================================
+// TENANT SCHEMA — Multi-Tenant Pharmacy Organizations, Branches, Users & RBAC
+// ============================================================================
+
+enum OrganizationStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+
+  @@schema("tenant")
+}
+
+enum SubscriptionPlanCode {
+  STARTER
+  GROWTH
+  CHAIN
+  ENTERPRISE
+
+  @@schema("tenant")
+}
+
+enum GstAatoTier {
+  BELOW_5CR
+  FROM_5_TO_10CR
+  ABOVE_10CR
+
+  @@schema("tenant")
+}
+
+enum LicenseFormType {
+  FORM_20
+  FORM_21
+  FORM_20F
+  FORM_20B
+  FORM_21B
+  NDPS
+
+  @@schema("tenant")
+}
+
+enum TenantUserStatus {
+  ACTIVE
+  INACTIVE
+  LOCKED
+
+  @@schema("tenant")
+}
+
+enum BranchAccessScope {
+  ALL_BRANCHES
+  ASSIGNED_BRANCHES
+
+  @@schema("tenant")
+}
+
+enum SystemRoleCode {
+  OWNER
+  ORGANIZATION_ADMIN
+  REGISTERED_PHARMACIST
+  BRANCH_MANAGER
+  CASHIER
+  INVENTORY_MANAGER
+  PURCHASE_MANAGER
+  ACCOUNTANT
+  CUSTOM
+
+  @@schema("tenant")
+}
+
+enum OverrideEffect {
+  GRANT
+  DENY
+
+  @@schema("tenant")
+}
+
+model Organization {
+  id                 String               @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  name               String               @db.VarChar(160)
+  legalEntityName    String               @map("legal_entity_name") @db.VarChar(200)
+  slug               String               @unique @db.VarChar(64)
+  pan                String?              @db.VarChar(10)
+  status             OrganizationStatus   @default(TRIAL)
+  planCode           SubscriptionPlanCode @default(STARTER) @map("plan_code")
+  gstAatoTier        GstAatoTier          @default(BELOW_5CR) @map("gst_aato_tier")
+  subscriptionStatus String               @default("TRIALING") @map("subscription_status") @db.VarChar(32)
+  trialEndsAt        DateTime?            @map("trial_ends_at") @db.Timestamptz(6)
+  settingsJson       Json                 @default("{}") @map("settings_json")
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branches          Branch[]
+  branchLicenses    BranchLicense[]
+  terminals         PosTerminal[]
+  users             TenantUser[]
+  sessions          TenantSession[]
+  roles             Role[]
+  rolePermissions   RolePermission[]
+  userBranchRoles   UserBranchRole[]
+  permissionOverrides UserPermissionOverride[]
+
+  @@index([status])
+  @@map("organizations")
+  @@schema("tenant")
+}
+
+model Branch {
+  id             String   @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  code           String   @db.VarChar(16)
+  name           String   @db.VarChar(120)
+  gstin          String?  @db.VarChar(15)
+  stateCode      String   @map("state_code") @db.VarChar(2)
+  city           String   @db.VarChar(80)
+  addressLine1   String   @map("address_line1") @db.VarChar(200)
+  pincode        String   @db.VarChar(6)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  licenses        BranchLicense[]
+  terminals       PosTerminal[]
+  userBranchRoles UserBranchRole[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@map("branches")
+  @@schema("tenant")
+}
+
+model BranchLicense {
+  id             String          @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  branchId       String          @map("branch_id") @db.Uuid
+  formType       LicenseFormType @map("form_type")
+  licenseNumber  String          @map("license_number") @db.VarChar(80)
+  validFrom      DateTime        @map("valid_from") @db.Date
+  validUntil     DateTime        @map("valid_until") @db.Date
+  isActive       Boolean         @default(true) @map("is_active")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branch       Branch       @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, formType, licenseNumber])
+  @@index([organizationId, branchId])
+  @@map("branch_licenses")
+  @@schema("tenant")
+}
+
+model PosTerminal {
+  id                    String    @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  branchId              String    @map("branch_id") @db.Uuid
+  terminalCode          String    @map("terminal_code") @db.VarChar(16)
+  name                  String    @db.VarChar(80)
+  deviceFingerprintHash String?   @map("device_fingerprint_hash") @db.VarChar(64)
+  isActive              Boolean   @default(true) @map("is_active")
+  lastSyncedAt          DateTime? @map("last_synced_at") @db.Timestamptz(6)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branch       Branch       @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, terminalCode])
+  @@index([organizationId, branchId])
+  @@map("pos_terminals")
+  @@schema("tenant")
+}
+
+model TenantUser {
+  id                   String            @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId       String            @map("organization_id") @db.Uuid
+  email                String            @unique @db.VarChar(255)
+  fullName             String            @map("full_name") @db.VarChar(120)
+  phoneEncrypted       String?           @map("phone_encrypted") @db.Text
+  passwordHash         String            @map("password_hash") @db.Text
+  status               TenantUserStatus  @default(ACTIVE)
+  branchAccessScope    BranchAccessScope @default(ASSIGNED_BRANCHES) @map("branch_access_scope")
+  mfaEnabled           Boolean           @default(false) @map("mfa_enabled")
+  mfaSecretEncrypted   String?           @map("mfa_secret_encrypted") @db.Text
+  failedLoginAttempts  Int               @default(0) @map("failed_login_attempts")
+  lockedUntil          DateTime?         @map("locked_until") @db.Timestamptz(6)
+  pharmacistRegNo      String?           @map("pharmacist_reg_no") @db.VarChar(60)
+  statePharmacyCouncil String?           @map("state_pharmacy_council") @db.VarChar(120)
+  lastLoginAt          DateTime?         @map("last_login_at") @db.Timestamptz(6)
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization        Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sessions            TenantSession[]
+  branchRoles         UserBranchRole[]
+  permissionOverrides UserPermissionOverride[]
+
+  @@index([organizationId])
+  @@map("tenant_users")
+  @@schema("tenant")
+}
+
+model TenantSession {
+  id               String    @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId   String    @map("organization_id") @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  familyId         String    @map("family_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash") @db.VarChar(64)
+  ipAddress        String?   @map("ip_address") @db.VarChar(64)
+  userAgent        String?   @map("user_agent") @db.VarChar(512)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         TenantUser   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, userId])
+  @@index([familyId])
+  @@map("tenant_sessions")
+  @@schema("tenant")
+}
+
+model Permission {
+  key         String @id @db.VarChar(80)
+  module      String @db.VarChar(60)
+  description String @db.VarChar(300)
+
+  rolePermissions     RolePermission[]
+  permissionOverrides UserPermissionOverride[]
+
+  @@map("permissions")
+  @@schema("tenant")
+}
+
+model Role {
+  id             String         @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  code           SystemRoleCode
+  name           String         @db.VarChar(80)
+  description    String?        @db.VarChar(300)
+  isSystem       Boolean        @default(false) @map("is_system")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rolePermissions RolePermission[]
+  userBranchRoles UserBranchRole[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@map("roles")
+  @@schema("tenant")
+}
+
+model RolePermission {
+  id             String   @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  roleId         String   @map("role_id") @db.Uuid
+  permissionKey  String   @map("permission_key") @db.VarChar(80)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission   @relation(fields: [permissionKey], references: [key], onDelete: Cascade)
+
+  @@unique([roleId, permissionKey])
+  @@index([organizationId, roleId])
+  @@map("role_permissions")
+  @@schema("tenant")
+}
+
+model UserBranchRole {
+  id             String   @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  roleId         String   @map("role_id") @db.Uuid
+  branchId       String?  @map("branch_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         TenantUser   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  branch       Branch?      @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId, branchId])
+  @@index([organizationId, userId])
+  @@map("user_branch_roles")
+  @@schema("tenant")
+}
+
+model UserPermissionOverride {
+  id             String         @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  permissionKey  String         @map("permission_key") @db.VarChar(80)
+  effect         OverrideEffect
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         TenantUser   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission   @relation(fields: [permissionKey], references: [key], onDelete: Cascade)
+
+  @@unique([userId, permissionKey])
+  @@index([organizationId, userId])
+  @@map("user_permission_overrides")
+  @@schema("tenant")
+}
+
+// ============================================================================
+// AUDIT SCHEMA — Append-Only Immutable Audit Trail
+// ============================================================================
+
+enum AuditActorDomain {
+  PLATFORM
+  TENANT
+  SYSTEM
+
+  @@schema("audit")
+}
+
+model AuditEvent {
+  id             String           @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  actorDomain    AuditActorDomain @map("actor_domain")
+  actorUserId    String?          @map("actor_user_id") @db.Uuid
+  organizationId String?          @map("organization_id") @db.Uuid
+  branchId       String?          @map("branch_id") @db.Uuid
+  action         String           @db.VarChar(120)
+  resourceType   String           @map("resource_type") @db.VarChar(80)
+  resourceId     String?          @map("resource_id") @db.VarChar(120)
+  correlationId  String           @map("correlation_id") @db.VarChar(80)
+  ipAddress      String?          @map("ip_address") @db.VarChar(64)
+  userAgent      String?          @map("user_agent") @db.VarChar(512)
+  metadataJson   Json             @default("{}") @map("metadata_json")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([actorDomain, createdAt(sort: Desc)])
+  @@index([action])
+  @@map("audit_events")
+  @@schema("audit")
+}

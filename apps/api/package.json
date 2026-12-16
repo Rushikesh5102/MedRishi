@@ -1,0 +1,46 @@
+{
+  "name": "@medrishi/api",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nest build",
+    "dev": "nest start --watch",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run src/",
+    "test:integration": "nest build && vitest run test/"
+  },
+  "dependencies": {
+    "@medrishi/config": "workspace:*",
+    "@medrishi/db": "workspace:*",
+    "@medrishi/shared": "workspace:*",
+    "@medrishi/types": "workspace:*",
+    "@medrishi/validation": "workspace:*",
+    "@nestjs/common": "^11.0.11",
+    "@nestjs/core": "^11.0.11",
+    "@nestjs/platform-express": "^11.0.11",
+    "@nestjs/throttler": "^6.4.0",
+    "argon2": "^0.41.1",
+    "cookie-parser": "^1.4.7",
+    "helmet": "^8.1.0",
+    "ioredis": "^5.6.0",
+    "jsonwebtoken": "^9.0.2",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^11.0.6",
+    "@nestjs/testing": "^11.0.11",
+    "@types/cookie-parser": "^1.4.8",
+    "@types/express": "^5.0.1",
+    "@types/jsonwebtoken": "^9.0.9",
+    "@types/node": "^22.13.10",
+    "supertest": "^7.1.0",
+    "@types/supertest": "^6.0.3",
+    "dotenv": "^16.4.7",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}
