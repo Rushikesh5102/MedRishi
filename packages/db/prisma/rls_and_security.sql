@@ -9,28 +9,55 @@ GRANT USAGE ON SCHEMA public, platform, tenant, audit TO medrishi_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA platform TO medrishi_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA tenant TO medrishi_app;
 
--- Audit table is strictly append-only for runtime role
+-- Append-only immutable tables: revoke UPDATE & DELETE from runtime role
 GRANT SELECT, INSERT ON audit.audit_events TO medrishi_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON audit.audit_events FROM PUBLIC, medrishi_app;
 
--- 2. Immutable trigger on audit.audit_events (defense even against owner mistakes)
+GRANT SELECT, INSERT ON tenant.stock_movements TO medrishi_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON tenant.stock_movements FROM PUBLIC, medrishi_app;
+
+GRANT SELECT, INSERT ON tenant.statutory_register_entries TO medrishi_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON tenant.statutory_register_entries FROM PUBLIC, medrishi_app;
+
+GRANT SELECT, INSERT ON tenant.journal_entries, tenant.journal_lines TO medrishi_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON tenant.journal_entries, tenant.journal_lines FROM PUBLIC, medrishi_app;
+
+-- 2. Immutable triggers on append-only audit, stock ledger, statutory & accounting tables
 CREATE OR REPLACE FUNCTION audit.prevent_audit_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  RAISE EXCEPTION 'audit.audit_events is immutable: % operations are forbidden', TG_OP;
+  RAISE EXCEPTION '%.% is append-only/immutable: % operations are forbidden', TG_TABLE_SCHEMA, TG_TABLE_NAME, TG_OP;
 END;
 $$;
 
 DROP TRIGGER IF EXISTS trg_audit_events_immutable ON audit.audit_events;
 CREATE TRIGGER trg_audit_events_immutable
 BEFORE UPDATE OR DELETE ON audit.audit_events
-FOR EACH ROW
-EXECUTE FUNCTION audit.prevent_audit_mutation();
+FOR EACH ROW EXECUTE FUNCTION audit.prevent_audit_mutation();
+
+DROP TRIGGER IF EXISTS trg_stock_movements_immutable ON tenant.stock_movements;
+CREATE TRIGGER trg_stock_movements_immutable
+BEFORE UPDATE OR DELETE ON tenant.stock_movements
+FOR EACH ROW EXECUTE FUNCTION audit.prevent_audit_mutation();
+
+DROP TRIGGER IF EXISTS trg_statutory_registers_immutable ON tenant.statutory_register_entries;
+CREATE TRIGGER trg_statutory_registers_immutable
+BEFORE UPDATE OR DELETE ON tenant.statutory_register_entries
+FOR EACH ROW EXECUTE FUNCTION audit.prevent_audit_mutation();
+
+DROP TRIGGER IF EXISTS trg_journal_entries_immutable ON tenant.journal_entries;
+CREATE TRIGGER trg_journal_entries_immutable
+BEFORE UPDATE OR DELETE ON tenant.journal_entries
+FOR EACH ROW EXECUTE FUNCTION audit.prevent_audit_mutation();
+
+DROP TRIGGER IF EXISTS trg_journal_lines_immutable ON tenant.journal_lines;
+CREATE TRIGGER trg_journal_lines_immutable
+BEFORE UPDATE OR DELETE ON tenant.journal_lines
+FOR EACH ROW EXECUTE FUNCTION audit.prevent_audit_mutation();
 
 -- 3. Enable and FORCE Row-Level Security on all tenant-scoped tables
--- Reference table tenant.permissions is global read-only to app role
 REVOKE INSERT, UPDATE, DELETE ON tenant.permissions FROM medrishi_app;
 GRANT SELECT ON tenant.permissions TO medrishi_app;
 
@@ -53,7 +80,29 @@ DECLARE
     'roles',
     'role_permissions',
     'user_branch_roles',
-    'user_permission_overrides'
+    'user_permission_overrides',
+    'tenant_medicines',
+    'inventory_batches',
+    'stock_movements',
+    'suppliers',
+    'supplier_payments',
+    'purchase_orders',
+    'purchase_order_items',
+    'grns',
+    'grn_items',
+    'customers',
+    'sales_invoices',
+    'sales_invoice_items',
+    'sales_payments',
+    'sales_returns',
+    'credit_notes',
+    'idempotency_keys',
+    'stock_transfers',
+    'stock_transfer_items',
+    'statutory_register_entries',
+    'accounting_accounts',
+    'journal_entries',
+    'journal_lines'
   ];
 BEGIN
   FOREACH tbl IN ARRAY tenant_tables LOOP
@@ -71,8 +120,6 @@ END
 $$;
 
 -- 4. Row-Level Security on audit.audit_events
--- Tenants can read only their own organization events.
--- Platform Control Center (app.current_audit_scope = 'PLATFORM') can read only PLATFORM-domain events.
 ALTER TABLE audit.audit_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit.audit_events FORCE ROW LEVEL SECURITY;
 
@@ -108,8 +155,6 @@ CREATE POLICY rls_audit_insert ON audit.audit_events
   );
 
 -- 5. Minimal SECURITY DEFINER functions for pre-auth lookup & restricted Platform metadata views
--- These prevent cross-tenant table scans while supporting email-based login & platform org management.
-
 CREATE OR REPLACE FUNCTION tenant.auth_lookup_user_by_email(p_email text)
 RETURNS TABLE (
   id uuid,

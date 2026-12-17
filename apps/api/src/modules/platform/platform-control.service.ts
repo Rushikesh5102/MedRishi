@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { DEFAULT_PHARMACY_ROLES, generateUuidV7 } from '@medrishi/shared';
+import { DEFAULT_CHART_OF_ACCOUNTS, DEFAULT_PHARMACY_ROLES, generateUuidV7 } from '@medrishi/shared';
 import type {
   CreateOrganizationInput,
   CreatePlatformUserInput,
@@ -216,6 +216,28 @@ export class PlatformControlService {
             pincode: input.initialBranch.pincode,
             isActive: true,
           },
+        });
+
+        await tx.posTerminal.create({
+          data: {
+            id: generateUuidV7(),
+            organizationId: orgId,
+            branchId,
+            terminalCode: 'T01',
+            name: 'Counter Terminal 1',
+            isActive: true,
+          },
+        });
+
+        await tx.accountingAccount.createMany({
+          data: DEFAULT_CHART_OF_ACCOUNTS.map((a) => ({
+            id: generateUuidV7(),
+            organizationId: orgId,
+            code: a.code,
+            name: a.name,
+            accountType: a.accountType,
+            isSystem: true,
+          })),
         });
 
         let ownerRoleId = '';

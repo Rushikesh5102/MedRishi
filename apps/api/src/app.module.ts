@@ -10,6 +10,7 @@ import { AuditModule } from './modules/audit/audit.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
 import { TenantModule } from './modules/tenant/tenant.module.js';
+import { PharmacyModule } from './modules/pharmacy/pharmacy.module.js';
 import {
   AllExceptionsFilter,
   CorrelationIdMiddleware,
@@ -35,6 +36,7 @@ import {
     HealthModule,
     PlatformModule,
     TenantModule,
+    PharmacyModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

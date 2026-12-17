@@ -27,8 +27,8 @@ NODE_ENV=development
 APP_PORT=4000
 WEB_PORT=3000
 
-DATABASE_OWNER_URL=postgresql://medrishi_owner:${ownerPass}@localhost:5432/medrishi?schema=public
-DATABASE_URL=postgresql://medrishi_app:${appPass}@localhost:5432/medrishi?schema=public
+DATABASE_OWNER_URL=postgresql://medrishi_owner:${ownerPass}@127.0.0.1:5432/medrishi?schema=public
+DATABASE_URL=postgresql://medrishi_app:${appPass}@127.0.0.1:5432/medrishi?schema=public
 
 POSTGRES_DB=medrishi
 POSTGRES_USER=medrishi_owner

@@ -3,7 +3,12 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as argon2 from 'argon2';
 import { PrismaClient } from '@prisma/client';
-import { DEFAULT_PHARMACY_ROLES, PERMISSION_CATALOG, generateUuidV7 } from '@medrishi/shared';
+import {
+  DEFAULT_CHART_OF_ACCOUNTS,
+  DEFAULT_PHARMACY_ROLES,
+  PERMISSION_CATALOG,
+  generateUuidV7,
+} from '@medrishi/shared';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 loadDotenv({ path: resolve(__dirname, '../../../.env') });
@@ -17,7 +22,6 @@ async function main() {
   const prisma = new PrismaClient({ datasources: { db: { url: ownerUrl } } });
 
   try {
-    // 1. Seed canonical permissions catalog (idempotent)
     for (const perm of PERMISSION_CATALOG) {
       await prisma.permission.upsert({
         where: { key: perm.key },
@@ -27,7 +31,6 @@ async function main() {
     }
     console.log(`Seeded ${PERMISSION_CATALOG.length} canonical RBAC permissions.`);
 
-    // 2. Seed initial Platform Super Admin only if none exists (using env override or safe dev bootstrap)
     const platformCount = await prisma.platformUser.count();
     if (platformCount === 0) {
       const adminEmail = process.env.SEED_PLATFORM_ADMIN_EMAIL ?? 'platform-admin@medrishi.local';
@@ -51,7 +54,6 @@ async function main() {
       console.log(`Seeded initial Platform Super Admin: ${adminEmail}`);
     }
 
-    // 3. Seed a clean baseline Pharmacy Organization for local verification if none exists
     const orgCount = await prisma.organization.count();
     if (orgCount === 0) {
       const orgId = generateUuidV7();
@@ -94,12 +96,44 @@ async function main() {
           },
         });
 
+        await tx.branchLicense.createMany({
+          data: [
+            {
+              id: generateUuidV7(),
+              organizationId: orgId,
+              branchId,
+              formType: 'FORM_20',
+              licenseNumber: 'MH-PZ1-20-100421',
+              validFrom: new Date('2025-01-01'),
+              validUntil: new Date('2030-12-31'),
+            },
+            {
+              id: generateUuidV7(),
+              organizationId: orgId,
+              branchId,
+              formType: 'FORM_21',
+              licenseNumber: 'MH-PZ1-21-100422',
+              validFrom: new Date('2025-01-01'),
+              validUntil: new Date('2030-12-31'),
+            },
+          ],
+        });
+
+        await tx.posTerminal.create({
+          data: {
+            id: generateUuidV7(),
+            organizationId: orgId,
+            branchId,
+            terminalCode: 'T01',
+            name: 'Main Counter Terminal 1',
+            isActive: true,
+          },
+        });
+
         let ownerRoleId = '';
         for (const roleDef of DEFAULT_PHARMACY_ROLES) {
           const roleId = generateUuidV7();
-          if (roleDef.code === 'OWNER') {
-            ownerRoleId = roleId;
-          }
+          if (roleDef.code === 'OWNER') ownerRoleId = roleId;
           await tx.role.create({
             data: {
               id: roleId,
@@ -119,6 +153,17 @@ async function main() {
             })),
           });
         }
+
+        await tx.accountingAccount.createMany({
+          data: DEFAULT_CHART_OF_ACCOUNTS.map((a) => ({
+            id: generateUuidV7(),
+            organizationId: orgId,
+            code: a.code,
+            name: a.name,
+            accountType: a.accountType,
+            isSystem: true,
+          })),
+        });
 
         await tx.tenantUser.create({
           data: {
@@ -144,7 +189,29 @@ async function main() {
           },
         });
       });
-      console.log('Seeded initial Pharmacy Organization (arogya-seva-pharmacy) with 8 default roles.');
+      console.log('Seeded initial Pharmacy Organization (arogya-seva-pharmacy) with licences, terminal, roles, and COA.');
+    } else {
+      // Ensure existing organizations have baseline Chart of Accounts if seeded in Phase 2
+      const orgs = await prisma.organization.findMany({ select: { id: true } });
+      for (const org of orgs) {
+        await prisma.$transaction(async (tx) => {
+          await tx.$executeRaw`SELECT set_config('app.current_organization_id', ${org.id}, true)`;
+          const count = await tx.accountingAccount.count({ where: { organizationId: org.id } });
+          if (count === 0) {
+            await tx.accountingAccount.createMany({
+              data: DEFAULT_CHART_OF_ACCOUNTS.map((a) => ({
+                id: generateUuidV7(),
+                organizationId: org.id,
+                code: a.code,
+                name: a.name,
+                accountType: a.accountType,
+                isSystem: true,
+              })),
+            });
+          }
+        });
+      }
+      console.log('Verified Chart of Accounts for existing organizations.');
     }
   } finally {
     await prisma.$disconnect();

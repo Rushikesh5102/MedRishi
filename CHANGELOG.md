@@ -2,6 +2,14 @@
 
 All notable changes to MedRishi architecture, documentation, schemas, and software will be documented in this file.
 
+## [0.3.0] - 2026-12-17 (Phase 3 — Core Pharmacy Operations & Offline POS)
+### Added
+- **Shared Calculators (`@medrishi/shared`):** Isomorphic Web Crypto `generateUuidV7()`, `calculateGstInclusiveLine()`, `calculateEffectivePurchaseUnitCost()`, `allocateFefoBatches()`, and `DEFAULT_CHART_OF_ACCOUNTS`.
+- **Database (`@medrishi/db`):** Prisma migration `20261217052110_phase3_core_operations` adding `tenant_medicines`, `inventory_batches`, append-only `stock_movements`, `suppliers`, `supplier_payments`, `purchase_orders`, `grns`, `customers`, `sales_invoices`, `sales_payments`, `sales_returns`, `credit_notes`, `idempotency_keys`, `stock_transfers`, append-only `statutory_register_entries`, `accounting_accounts`, and append-only `journal_entries`/`journal_lines` — all protected by `FORCE ROW LEVEL SECURITY` and PostgreSQL immutability triggers.
+- **Backend (`@medrishi/api`):** `InventoryService`, `PurchasesCustomersService`, `PosService`, `AccountingService`, and upgraded `TenantAdminService.getDashboard` live KPIs; row-level `SELECT ... FOR UPDATE` concurrency safety; Schedule H1/X/NDPS and Form 20F/21/NDPS licence gating; idempotent offline batch sync with `RECONCILE_REQUIRED` oversell alerting.
+- **Frontend (`@medrishi/web`):** IndexedDB offline POS store (`offline-pos.ts`) with local snapshot cache, draft recovery, and automatic outbox sync; 80mm/A4 GST tax invoice print modal; POS counter (`/app/pos`), Medicines (`/app/medicines`), Inventory & Transfers (`/app/inventory`), Purchases & GRN (`/app/purchases`), Suppliers (`/app/suppliers`), Customers & DPDP Consent (`/app/customers`), GST & Statutory Registers (`/app/accounting`), and Branch Drug Licences (`/app/branches`).
+- **Tests:** Expanded unit tests (`5/5` in `@medrishi/shared`, `3/3` in `@medrishi/api`) and added `apps/api/test/phase3.integration.spec.ts` covering GRN free qty, FEFO, MRP cap, Schedule H1/X gating, concurrent dual-cashier last-unit race condition, offline sync & oversell reconciliation, sales returns, branch transfers, trial balance, and cross-tenant/immutability enforcement.
+
 ## [0.2.0] - 2026-12-17 (Phase 2 — Production Foundation)
 ### Added
 - **Monorepo & Tooling:** Initialized Git (`main`), `pnpm` workspaces + Turborepo (`apps/web`, `apps/api`, `apps/desktop` scaffold, `apps/public-portal` scaffold, `services/migration-worker` scaffold, `packages/{types,validation,config,shared,ui,db}`).

@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import type { PermissionKey, SystemRoleCode } from '@medrishi/types';
 
 export interface PermissionDefinition {
@@ -125,11 +124,25 @@ export const DEFAULT_PHARMACY_ROLES: readonly DefaultRoleDefinition[] = [
   },
 ];
 
-/**
- * Generates an RFC 9562 compliant UUIDv7 (48-bit Unix epoch ms + 12-bit rand_a + 62-bit rand_b).
- */
+export const DEFAULT_CHART_OF_ACCOUNTS = [
+  { code: '1000', name: 'Cash in Hand', accountType: 'ASSET' },
+  { code: '1010', name: 'Bank & UPI Settlement', accountType: 'ASSET' },
+  { code: '1100', name: 'Customer Receivables', accountType: 'ASSET' },
+  { code: '1200', name: 'Medicine Inventory Asset', accountType: 'ASSET' },
+  { code: '1300', name: 'GST Input Tax Credit', accountType: 'ASSET' },
+  { code: '2000', name: 'Supplier Accounts Payable', accountType: 'LIABILITY' },
+  { code: '2100', name: 'GST Output CGST Payable', accountType: 'LIABILITY' },
+  { code: '2110', name: 'GST Output SGST Payable', accountType: 'LIABILITY' },
+  { code: '2120', name: 'GST Output IGST Payable', accountType: 'LIABILITY' },
+  { code: '4000', name: 'Pharmacy Sales Revenue', accountType: 'INCOME' },
+  { code: '4100', name: 'Sales Returns & Credit Notes', accountType: 'INCOME' },
+  { code: '5000', name: 'Cost of Goods Sold', accountType: 'EXPENSE' },
+  { code: '5100', name: 'Inventory Shrinkage & Expiry Write-off', accountType: 'EXPENSE' },
+] as const;
+
 export function generateUuidV7(): string {
-  const bytes = randomBytes(16);
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
   const nowMs = BigInt(Date.now());
 
   bytes[0] = Number((nowMs >> 40n) & 0xffn);
@@ -139,9 +152,136 @@ export function generateUuidV7(): string {
   bytes[4] = Number((nowMs >> 8n) & 0xffn);
   bytes[5] = Number(nowMs & 0xffn);
 
-  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x70; // version 7
-  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80; // variant 10xx
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x70;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
 
-  const hex = bytes.toString('hex');
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+export function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+export interface GstLineInput {
+  quantity: number;
+  unitPriceInclusiveOfGst: number;
+  discountPct: number;
+  gstRate: number;
+  isInterState: boolean;
+}
+
+export interface GstLineCalculation {
+  grossAmount: number;
+  discountAmount: number;
+  netPayable: number;
+  taxableValue: number;
+  cgstAmount: number;
+  sgstAmount: number;
+  igstAmount: number;
+  totalTaxAmount: number;
+}
+
+/**
+ * Indian Retail Pharmacy MRP-inclusive GST back-calculation.
+ * In Indian retail pharmacy POS, MRP/selling price is GST-inclusive.
+ */
+export function calculateGstInclusiveLine(input: GstLineInput): GstLineCalculation {
+  const grossAmount = roundMoney(input.quantity * input.unitPriceInclusiveOfGst);
+  const discountAmount = roundMoney((grossAmount * input.discountPct) / 100);
+  const netPayable = roundMoney(grossAmount - discountAmount);
+  const taxDivisor = 1 + input.gstRate / 100;
+  const taxableValue = roundMoney(netPayable / taxDivisor);
+  const totalTaxAmount = roundMoney(netPayable - taxableValue);
+
+  if (input.isInterState) {
+    return {
+      grossAmount,
+      discountAmount,
+      netPayable,
+      taxableValue,
+      cgstAmount: 0,
+      sgstAmount: 0,
+      igstAmount: totalTaxAmount,
+      totalTaxAmount,
+    };
+  }
+
+  const cgstAmount = roundMoney(totalTaxAmount / 2);
+  const sgstAmount = roundMoney(totalTaxAmount - cgstAmount);
+  return {
+    grossAmount,
+    discountAmount,
+    netPayable,
+    taxableValue,
+    cgstAmount,
+    sgstAmount,
+    igstAmount: 0,
+    totalTaxAmount,
+  };
+}
+
+/**
+ * Calculates effective unit cost when Indian pharma distributors issue Free Quantity (e.g., 10 + 1 Free).
+ */
+export function calculateEffectivePurchaseUnitCost(params: {
+  billedQtyUnits: number;
+  freeQtyUnits: number;
+  purchaseRatePerUnit: number;
+  discountPct: number;
+  gstRate: number;
+}): { taxableAmount: number; gstAmount: number; netLineTotal: number; effectiveUnitCost: number } {
+  const gross = roundMoney(params.billedQtyUnits * params.purchaseRatePerUnit);
+  const discount = roundMoney((gross * params.discountPct) / 100);
+  const taxableAmount = roundMoney(gross - discount);
+  const gstAmount = roundMoney((taxableAmount * params.gstRate) / 100);
+  const netLineTotal = roundMoney(taxableAmount + gstAmount);
+  const totalUnits = params.billedQtyUnits + params.freeQtyUnits;
+  const effectiveUnitCost = totalUnits > 0 ? roundMoney(taxableAmount / totalUnits) : 0;
+  return { taxableAmount, gstAmount, netLineTotal, effectiveUnitCost };
+}
+
+export interface FefoBatchCandidate {
+  id: string;
+  batchNumber: string;
+  expiryDate: Date | string;
+  currentQtyUnits: number;
+  isQuarantined: boolean;
+}
+
+export interface FefoAllocation {
+  batchId: string;
+  batchNumber: string;
+  allocatedUnits: number;
+}
+
+/**
+ * Allocates stock strictly by First Expiry, First Out (FEFO), excluding expired and quarantined batches.
+ */
+export function allocateFefoBatches(
+  candidates: readonly FefoBatchCandidate[],
+  requestedUnits: number,
+  asOfDate: Date = new Date(),
+): { allocations: FefoAllocation[]; remainingShortfall: number } {
+  const cutoffMs = new Date(asOfDate.getFullYear(), asOfDate.getMonth(), asOfDate.getDate()).getTime();
+  const eligible = candidates
+    .filter((b) => {
+      const expMs = new Date(b.expiryDate).getTime();
+      return !b.isQuarantined && b.currentQtyUnits > 0 && expMs >= cutoffMs;
+    })
+    .sort((a, b) => new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime());
+
+  let needed = requestedUnits;
+  const allocations: FefoAllocation[] = [];
+
+  for (const batch of eligible) {
+    if (needed <= 0) break;
+    const take = Math.min(batch.currentQtyUnits, needed);
+    if (take > 0) {
+      allocations.push({ batchId: batch.id, batchNumber: batch.batchNumber, allocatedUnits: take });
+      needed -= take;
+    }
+  }
+
+  return { allocations, remainingShortfall: needed };
 }

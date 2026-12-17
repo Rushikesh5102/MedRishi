@@ -21,13 +21,15 @@
 
 *Note: Meilisearch, MinIO, BullMQ workers, and Branch Licence CRUD UI are scheduled for Phase 3/4 alongside Inventory & Medicine Intelligence.*
 
-### Phase 3: Core Pharmacy Operations & Offline POS (Weeks 5–10)
-- Pharmacy Admin Shell + configurable Dashboard widgets.
-- Suppliers, Customers (with DPDP consent flags), Medicine Master (tenant-linked), Batch inventory & immutable Stock Movement Ledger.
-- Ultra-fast POS (keyboard-first, barcode scan, FEFO batch auto-pick, MRP cap check, GST HSN 3004 slabs, split Cash/UPI/Card, sales returns & credit notes, thermal ESC/POS + PDF tax invoice).
-- Offline-capable POS storage (IndexedDB/SQLite) + Transactional Outbox + Idempotent Sync & conflict detection.
-- Purchase Orders, Purchase Invoices, Goods Receipt Notes (GRN), Free Qty, Supplier Ledger & Payments.
-- Statutory Registers (Schedule H, H1, X, NDPS) + Double-entry Basic Accounting + GSTR-1/3B export & B2B e-Invoice IRN adapter.
+### Phase 3: Core Pharmacy Operations & Offline POS — *Completed*
+- Live Pharmacy Dashboard KPIs (today/monthly sales & gross profit, inventory cost/MRP valuation, low/out-of-stock, expiring/expired batches, payables/receivables, branch comparison).
+- Suppliers, Purchase Orders, Goods Receipt Notes (GRN with Free Qty effective cost, batch/expiry entry, supplier payments), and DPDP-aware Customers.
+- Tenant Medicine Master, Batch inventory (`inventory_batches`), immutable `stock_movements` ledger, FEFO allocation, and inter-branch stock transfers.
+- Keyboard-first POS (`F2` scan/search, barcode/SKU/salt lookup, FEFO auto-pick, MRP cap check, Indian GST 0/5/12/18% CGST+SGST/IGST, split Cash/UPI/Card, sales returns & credit notes, 80mm/A4 printable GST tax invoice).
+- Browser Offline POS via IndexedDB (`snapshots`, `drafts`, `outbox`) + Idempotent Sync API + `RECONCILE_REQUIRED` concurrent oversell detection.
+- Append-only Statutory Registers (`SCHEDULE_H1`, `SCHEDULE_X`, `NDPS` with CSV export & branch licence Form 20/21/20F/NDPS gating) + Double-entry Accounting Trial Balance & GSTR-1/3B HSN summary.
+
+*Note: Native Tauri ESC/POS USB thermal bridge and live GSP IRP e-Invoice signing credentials are scheduled for desktop/production hardening.*
 
 ### Phase 4: Global Medicine Database & Intelligence Engine (Weeks 11–14)
 - Canonical Global Medicine Schema (`catalog` schema: ingredients, salts, formulations, brands, manufacturers, packs, GTINs, regulatory tags).

@@ -98,6 +98,18 @@ export const createBranchSchema = z.object({
   pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/),
 });
 
+export const createBranchLicenseSchema = z.object({
+  formType: z.enum(['FORM_20', 'FORM_21', 'FORM_20F', 'FORM_20B', 'FORM_21B', 'NDPS']),
+  licenseNumber: z.string().trim().min(3).max(80),
+  validFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+export const createPosTerminalSchema = z.object({
+  terminalCode: z.string().trim().min(2).max(16).toUpperCase(),
+  name: z.string().trim().min(2).max(80),
+});
+
 export const createEmployeeSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(255).toLowerCase(),
@@ -127,12 +139,203 @@ export const auditQuerySchema = z.object({
   resourceType: z.string().trim().max(80).optional(),
 });
 
+// ============================================================================
+// PHASE 3: MEDICINE MASTER, INVENTORY, PURCHASES, CUSTOMERS, POS, COMPLIANCE
+// ============================================================================
+
+export const createTenantMedicineSchema = z.object({
+  localSku: z.string().trim().min(2).max(40).toUpperCase(),
+  barcode: z.string().trim().min(4).max(64).optional(),
+  brandName: z.string().trim().min(2).max(160),
+  genericComposition: z.string().trim().min(2).max(300),
+  manufacturerName: z.string().trim().max(160).optional(),
+  dosageForm: z.string().trim().min(2).max(60).default('Tablet'),
+  packLabel: z.string().trim().min(2).max(80).default('Strip of 10'),
+  unitsPerPack: z.coerce.number().int().min(1).max(1000).default(10),
+  hsnCode: z.string().trim().regex(/^[0-9]{4,8}$/, 'HSN code must be 4-8 digits').default('3004'),
+  gstRate: z.coerce.number().refine((v) => [0, 5, 12, 18, 28].includes(v), 'Supported GST slabs: 0, 5, 12, 18, 28').default(12),
+  scheduleClass: z.enum(['OTC', 'H', 'H1', 'X', 'G', 'NDPS', 'C_C1']).default('OTC'),
+  minStockLevel: z.coerce.number().int().min(0).max(100000).default(10),
+  reorderQty: z.coerce.number().int().min(0).max(100000).default(50),
+  rackLocation: z.string().trim().max(60).optional(),
+});
+
+export const createSupplierSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  gstin: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'Invalid GSTIN')
+    .optional(),
+  drugLicenseNo: z.string().trim().max(80).optional(),
+  phone: z.string().trim().min(8).max(20).optional(),
+  email: z.string().trim().email().max(255).optional(),
+  address: z.string().trim().max(300).optional(),
+  stateCode: z.string().trim().regex(/^[0-9]{2}$/).default('27'),
+  paymentTermsDays: z.coerce.number().int().min(0).max(365).default(30),
+});
+
+export const supplierPaymentSchema = z.object({
+  amount: z.coerce.number().positive().max(100000000),
+  paymentMode: z.enum(['CASH', 'UPI', 'CARD', 'NEFT_RTGS', 'CHEQUE']),
+  referenceNo: z.string().trim().max(80).optional(),
+  notes: z.string().trim().max(300).optional(),
+});
+
+export const createPurchaseOrderSchema = z.object({
+  supplierId: z.string().uuid(),
+  expectedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  notes: z.string().trim().max(400).optional(),
+  items: z
+    .array(
+      z.object({
+        tenantMedicineId: z.string().uuid(),
+        orderedQtyUnits: z.coerce.number().int().min(1).max(1000000),
+        expectedUnitRate: z.coerce.number().nonnegative().max(1000000),
+      }),
+    )
+    .min(1)
+    .max(200),
+});
+
+export const createGrnSchema = z.object({
+  supplierId: z.string().uuid(),
+  purchaseOrderId: z.string().uuid().optional(),
+  supplierInvoiceNo: z.string().trim().min(1).max(60),
+  supplierInvoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  items: z
+    .array(
+      z.object({
+        tenantMedicineId: z.string().uuid(),
+        batchNumber: z.string().trim().min(1).max(60).toUpperCase(),
+        mfgDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        billedQtyUnits: z.coerce.number().int().min(1).max(1000000),
+        freeQtyUnits: z.coerce.number().int().min(0).max(1000000).default(0),
+        purchaseRatePerUnit: z.coerce.number().nonnegative().max(1000000),
+        mrpPerUnit: z.coerce.number().positive().max(1000000),
+        ptrPerUnit: z.coerce.number().nonnegative().max(1000000).optional(),
+        discountPct: z.coerce.number().min(0).max(100).default(0),
+        gstRate: z.coerce.number().min(0).max(28),
+      }),
+    )
+    .min(1)
+    .max(250),
+});
+
+export const createCustomerSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  phone: z.string().trim().regex(/^[6-9][0-9]{9}$/, 'Invalid 10-digit Indian mobile number'),
+  address: z.string().trim().max(300).optional(),
+  allergies: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
+  dpdpTransactionalConsent: z.boolean().default(true),
+  dpdpMarketingConsent: z.boolean().default(false),
+  consentNoticeVersion: z.string().trim().max(32).default('v1.0-IN'),
+});
+
+export const updateCustomerConsentSchema = z.object({
+  dpdpTransactionalConsent: z.boolean(),
+  dpdpMarketingConsent: z.boolean(),
+  consentNoticeVersion: z.string().trim().max(32).default('v1.0-IN'),
+});
+
+export const stockAdjustmentSchema = z.object({
+  batchId: z.string().uuid(),
+  adjustmentType: z.enum(['ADJUSTMENT_DAMAGE', 'ADJUSTMENT_EXPIRED', 'ADJUSTMENT_AUDIT']),
+  qtyDeltaUnits: z.coerce.number().int().refine((n) => n !== 0, 'Quantity delta cannot be zero'),
+  reasonCode: z.string().trim().min(3).max(200),
+});
+
+export const createStockTransferSchema = z.object({
+  toBranchId: z.string().uuid(),
+  notes: z.string().trim().max(300).optional(),
+  items: z
+    .array(
+      z.object({
+        batchId: z.string().uuid(),
+        qtyUnits: z.coerce.number().int().min(1).max(1000000),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+
+export const posSaleItemSchema = z.object({
+  tenantMedicineId: z.string().uuid(),
+  batchId: z.string().uuid().optional(),
+  quantityUnits: z.coerce.number().int().min(1).max(100000),
+  unitSellingPrice: z.coerce.number().positive().max(1000000).optional(),
+  discountPct: z.coerce.number().min(0).max(100).default(0),
+});
+
+export const posPaymentInputSchema = z.object({
+  method: z.enum(['CASH', 'UPI', 'CARD', 'CREDIT_ACCOUNT', 'CREDIT_NOTE']),
+  amount: z.coerce.number().positive().max(100000000),
+  referenceNo: z.string().trim().max(80).optional(),
+});
+
+export const createPosInvoiceSchema = z.object({
+  clientTxnUuid: z.string().uuid(),
+  invoiceNumber: z.string().trim().min(3).max(32).optional(),
+  terminalCode: z.string().trim().min(2).max(16).optional(),
+  customerId: z.string().uuid().optional(),
+  buyerGstin: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/)
+    .optional(),
+  placeOfSupplyStateCode: z.string().trim().regex(/^[0-9]{2}$/).optional(),
+  patientName: z.string().trim().max(120).optional(),
+  patientAddress: z.string().trim().max(240).optional(),
+  prescriberName: z.string().trim().max(120).optional(),
+  prescriberAddress: z.string().trim().max(240).optional(),
+  prescriptionRefNo: z.string().trim().max(80).optional(),
+  billedAt: z.string().datetime().optional(),
+  items: z.array(posSaleItemSchema).min(1).max(100),
+  payments: z.array(posPaymentInputSchema).min(1).max(10),
+});
+
+export const posSyncBatchSchema = z.object({
+  terminalCode: z.string().trim().min(2).max(16),
+  transactions: z.array(createPosInvoiceSchema).min(1).max(100),
+});
+
+export const createSalesReturnSchema = z.object({
+  salesInvoiceId: z.string().uuid(),
+  reason: z.string().trim().min(3).max(300),
+  items: z
+    .array(
+      z.object({
+        salesInvoiceItemId: z.string().uuid(),
+        returnQtyUnits: z.coerce.number().int().min(1).max(100000),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CreateOrganizationInput = z.infer<typeof createOrganizationSchema>;
 export type UpdateOrganizationStatusInput = z.infer<typeof updateOrganizationStatusSchema>;
 export type CreatePlatformUserInput = z.infer<typeof createPlatformUserSchema>;
 export type CreateBranchInput = z.infer<typeof createBranchSchema>;
+export type CreateBranchLicenseInput = z.infer<typeof createBranchLicenseSchema>;
+export type CreatePosTerminalInput = z.infer<typeof createPosTerminalSchema>;
 export type CreateEmployeeInput = z.infer<typeof createEmployeeSchema>;
 export type CreateRoleInput = z.infer<typeof createRoleSchema>;
 export type UpdateRolePermissionsInput = z.infer<typeof updateRolePermissionsSchema>;
 export type AuditQueryInput = z.infer<typeof auditQuerySchema>;
+export type CreateTenantMedicineInput = z.infer<typeof createTenantMedicineSchema>;
+export type CreateSupplierInput = z.infer<typeof createSupplierSchema>;
+export type SupplierPaymentInput = z.infer<typeof supplierPaymentSchema>;
+export type CreatePurchaseOrderInput = z.infer<typeof createPurchaseOrderSchema>;
+export type CreateGrnInput = z.infer<typeof createGrnSchema>;
+export type CreateCustomerInput = z.infer<typeof createCustomerSchema>;
+export type UpdateCustomerConsentInput = z.infer<typeof updateCustomerConsentSchema>;
+export type StockAdjustmentInput = z.infer<typeof stockAdjustmentSchema>;
+export type CreateStockTransferInput = z.infer<typeof createStockTransferSchema>;
+export type CreatePosInvoiceInput = z.infer<typeof createPosInvoiceSchema>;
+export type PosSyncBatchInput = z.infer<typeof posSyncBatchSchema>;
+export type CreateSalesReturnInput = z.infer<typeof createSalesReturnSchema>;

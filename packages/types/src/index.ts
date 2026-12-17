@@ -41,6 +41,24 @@ export type PermissionKey =
 
 export type BranchAccessScope = 'ALL_BRANCHES' | 'ASSIGNED_BRANCHES';
 
+export type MedicineScheduleClass = 'OTC' | 'H' | 'H1' | 'X' | 'G' | 'NDPS' | 'C_C1';
+
+export type LicenseFormType = 'FORM_20' | 'FORM_21' | 'FORM_20F' | 'FORM_20B' | 'FORM_21B' | 'NDPS';
+
+export type PaymentMethod = 'CASH' | 'UPI' | 'CARD' | 'CREDIT_ACCOUNT' | 'CREDIT_NOTE';
+
+export type StockMovementType =
+  | 'OPENING'
+  | 'PURCHASE_GRN'
+  | 'SALE_POS'
+  | 'SALE_RETURN'
+  | 'PURCHASE_RETURN'
+  | 'TRANSFER_OUT'
+  | 'TRANSFER_IN'
+  | 'ADJUSTMENT_DAMAGE'
+  | 'ADJUSTMENT_EXPIRED'
+  | 'ADJUSTMENT_AUDIT';
+
 export interface ApiErrorDetail {
   field?: string;
   message: string;
@@ -104,6 +122,16 @@ export interface EffectiveBranchRoleDto {
   roleName: string;
 }
 
+export interface BranchSummaryDto {
+  id: string;
+  code: string;
+  name: string;
+  gstin: string | null;
+  stateCode: string;
+  city: string;
+  isActive: boolean;
+}
+
 export interface TenantSessionProfile {
   userId: string;
   organizationId: string;
@@ -118,16 +146,6 @@ export interface TenantSessionProfile {
   branches: BranchSummaryDto[];
 }
 
-export interface BranchSummaryDto {
-  id: string;
-  code: string;
-  name: string;
-  gstin: string | null;
-  stateCode: string;
-  city: string;
-  isActive: boolean;
-}
-
 export interface OrganizationSummaryDto {
   id: string;
   name: string;
@@ -139,4 +157,43 @@ export interface OrganizationSummaryDto {
   branchCount: number;
   employeeCount: number;
   createdAt: string;
+}
+
+export interface PosSnapshotBatch {
+  id: string;
+  tenantMedicineId: string;
+  batchNumber: string;
+  expiryDate: string;
+  mrp: number;
+  purchaseRate: number;
+  currentQtyUnits: number;
+  isQuarantined: boolean;
+}
+
+export interface PosSnapshotMedicine {
+  id: string;
+  localSku: string;
+  barcode: string | null;
+  brandName: string;
+  genericComposition: string;
+  manufacturerName: string | null;
+  dosageForm: string;
+  packLabel: string;
+  unitsPerPack: number;
+  hsnCode: string;
+  gstRate: number;
+  scheduleClass: MedicineScheduleClass;
+  rackLocation: string | null;
+  batches: PosSnapshotBatch[];
+}
+
+export interface PosBranchSnapshot {
+  branchId: string;
+  branchCode: string;
+  branchName: string;
+  stateCode: string;
+  gstin: string | null;
+  activeLicenses: LicenseFormType[];
+  snapshotGeneratedAt: string;
+  medicines: PosSnapshotMedicine[];
 }

@@ -28,15 +28,97 @@ export class TenantAdminService {
 
   async getDashboard(profile: TenantSessionProfile, activeBranchId: string | null) {
     return this.prisma.withTenant(profile.organizationId, async (tx) => {
-      const [org, branchesCount, employeesCount, rolesCount, activeSessionsCount] = await Promise.all([
+      const now = new Date();
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const sixtyDaysLater = new Date(now.getTime() + 60 * 86_400_000);
+      const branchScope = activeBranchId ? { branchId: activeBranchId } : {};
+
+      const [
+        org,
+        branches,
+        employeesCount,
+        rolesCount,
+        todaySalesRows,
+        monthSalesRows,
+        batches,
+        medicines,
+        suppliers,
+        customers,
+        recentInvoices,
+      ] = await Promise.all([
         tx.organization.findUniqueOrThrow({ where: { id: profile.organizationId } }),
-        tx.branch.count({ where: { organizationId: profile.organizationId } }),
+        tx.branch.findMany({ where: { organizationId: profile.organizationId } }),
         tx.tenantUser.count({ where: { organizationId: profile.organizationId } }),
         tx.role.count({ where: { organizationId: profile.organizationId } }),
-        tx.tenantSession.count({
-          where: { organizationId: profile.organizationId, revokedAt: null, expiresAt: { gt: new Date() } },
+        tx.salesInvoice.findMany({
+          where: { organizationId: profile.organizationId, ...branchScope, billedAt: { gte: todayStart } },
+          select: { grandTotal: true, cogsTotal: true },
+        }),
+        tx.salesInvoice.findMany({
+          where: { organizationId: profile.organizationId, ...branchScope, billedAt: { gte: monthStart } },
+          select: { branchId: true, grandTotal: true, cogsTotal: true },
+        }),
+        tx.inventoryBatch.findMany({
+          where: { organizationId: profile.organizationId, ...branchScope },
+          select: { tenantMedicineId: true, currentQtyUnits: true, purchaseRate: true, mrp: true, expiryDate: true },
+        }),
+        tx.tenantMedicine.findMany({
+          where: { organizationId: profile.organizationId, isActive: true },
+          select: { id: true, minStockLevel: true },
+        }),
+        tx.supplier.findMany({
+          where: { organizationId: profile.organizationId },
+          select: { outstandingBalance: true },
+        }),
+        tx.customer.findMany({
+          where: { organizationId: profile.organizationId },
+          select: { outstandingBalance: true },
+        }),
+        tx.salesInvoice.findMany({
+          where: { organizationId: profile.organizationId, ...branchScope },
+          orderBy: { billedAt: 'desc' },
+          take: 8,
+          select: { id: true, invoiceNumber: true, grandTotal: true, syncStatus: true, billedAt: true },
         }),
       ]);
+
+      const todaySales = todaySalesRows.reduce((s, r) => s + Number(r.grandTotal), 0);
+      const todayCogs = todaySalesRows.reduce((s, r) => s + Number(r.cogsTotal), 0);
+      const monthlySales = monthSalesRows.reduce((s, r) => s + Number(r.grandTotal), 0);
+      const monthlyCogs = monthSalesRows.reduce((s, r) => s + Number(r.cogsTotal), 0);
+
+      let inventoryCostValuation = 0;
+      let inventoryMrpValuation = 0;
+      let expiringSoonCount = 0;
+      let expiredStockCount = 0;
+      const qtyByMed = new Map<string, number>();
+
+      for (const b of batches) {
+        if (b.currentQtyUnits > 0) {
+          inventoryCostValuation += b.currentQtyUnits * Number(b.purchaseRate);
+          inventoryMrpValuation += b.currentQtyUnits * Number(b.mrp);
+          if (b.expiryDate < todayStart) expiredStockCount++;
+          else if (b.expiryDate <= sixtyDaysLater) expiringSoonCount++;
+        }
+        qtyByMed.set(b.tenantMedicineId, (qtyByMed.get(b.tenantMedicineId) ?? 0) + b.currentQtyUnits);
+      }
+
+      let lowStockCount = 0;
+      let outOfStockCount = 0;
+      for (const m of medicines) {
+        const q = qtyByMed.get(m.id) ?? 0;
+        if (q <= 0) outOfStockCount++;
+        else if (q <= m.minStockLevel) lowStockCount++;
+      }
+
+      const supplierPayables = suppliers.reduce((s, x) => s + Number(x.outstandingBalance), 0);
+      const customerReceivables = customers.reduce((s, x) => s + Number(x.outstandingBalance), 0);
+
+      const branchTotals = new Map<string, number>();
+      for (const row of monthSalesRows) {
+        branchTotals.set(row.branchId, (branchTotals.get(row.branchId) ?? 0) + Number(row.grandTotal));
+      }
 
       return {
         organization: {
@@ -50,17 +132,44 @@ export class TenantAdminService {
         },
         activeBranchId,
         counts: {
-          branches: branchesCount,
+          branches: branches.length,
           employees: employeesCount,
           roles: rolesCount,
-          activeSessions: activeSessionsCount,
+          medicines: medicines.length,
         },
-        implementedPhase: 'PHASE_2_FOUNDATION',
+        kpis: {
+          todaySales: Math.round(todaySales * 100) / 100,
+          todayEstimatedGrossProfit: Math.round((todaySales - todayCogs) * 100) / 100,
+          monthlySales: Math.round(monthlySales * 100) / 100,
+          monthlyEstimatedGrossProfit: Math.round((monthlySales - monthlyCogs) * 100) / 100,
+          inventoryCostValuation: Math.round(inventoryCostValuation * 100) / 100,
+          inventoryMrpValuation: Math.round(inventoryMrpValuation * 100) / 100,
+          lowStockCount,
+          outOfStockCount,
+          expiringSoonCount,
+          expiredStockCount,
+          supplierPayables: Math.round(supplierPayables * 100) / 100,
+          customerReceivables: Math.round(customerReceivables * 100) / 100,
+        },
+        recentTransactions: recentInvoices.map((inv) => ({
+          id: inv.id,
+          invoiceNumber: inv.invoiceNumber,
+          grandTotal: Number(inv.grandTotal),
+          syncStatus: inv.syncStatus,
+          billedAt: inv.billedAt.toISOString(),
+        })),
+        branchComparison: branches.map((b) => ({
+          branchId: b.id,
+          code: b.code,
+          name: b.name,
+          monthlySales: Math.round((branchTotals.get(b.id) ?? 0) * 100) / 100,
+        })),
+        implementedPhase: 'PHASE_3_CORE_OPS',
         upcomingModules: [
-          'POS & Billing (Phase 3)',
-          'Batch Inventory & FEFO (Phase 3)',
           'Global Medicine Intelligence (Phase 4)',
           'OCR & Gmail Automation (Phase 5)',
+          'AI Pharmacy Assistant & Forecasting (Phase 6)',
+          'Windows Migration Agent (Phase 7)',
         ],
       };
     });

@@ -13,5 +13,11 @@ import { BranchAccessGuard, PermissionsGuard, TenantContextGuard } from './tenan
     PermissionsGuard,
     BranchAccessGuard,
   ],
+  exports: [
+    TenantAuthService,
+    TenantContextGuard,
+    PermissionsGuard,
+    BranchAccessGuard,
+  ],
 })
 export class TenantModule {}

@@ -4,14 +4,21 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  BookOpen,
   Building2,
+  CreditCard,
   FileText,
   GitBranch,
   LayoutDashboard,
   LogOut,
   Moon,
+  Package,
+  Pill,
   Shield,
+  ShoppingCart,
   Sun,
+  Truck,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import type { PermissionKey, TenantSessionProfile } from '@medrishi/types';
@@ -150,9 +157,21 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
     return <LoadingState label="Loading pharmacy workspace..." />;
   }
 
-  const navItems: Array<{ href: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: PermissionKey }> = [
+  const navItems: Array<{
+    href: string;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    perm?: PermissionKey;
+  }> = [
     { href: '/app/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/app/branches', label: 'Branches', icon: GitBranch },
+    { href: '/app/pos', label: 'Billing & POS', icon: CreditCard, perm: 'sales.create' },
+    { href: '/app/medicines', label: 'Medicines', icon: Pill, perm: 'medicine.view' },
+    { href: '/app/inventory', label: 'Inventory & Batches', icon: Package, perm: 'inventory.view' },
+    { href: '/app/purchases', label: 'Purchases & GRN', icon: ShoppingCart, perm: 'purchase.view' },
+    { href: '/app/suppliers', label: 'Suppliers', icon: Truck, perm: 'purchase.view' },
+    { href: '/app/customers', label: 'Customers', icon: UserCheck, perm: 'sales.view' },
+    { href: '/app/accounting', label: 'GST & Registers', icon: BookOpen, perm: 'reports.view' },
+    { href: '/app/branches', label: 'Branches & Licences', icon: GitBranch },
     { href: '/app/employees', label: 'Employees', icon: Users, perm: 'employees.manage' },
     { href: '/app/roles', label: 'Roles & Permissions', icon: Shield, perm: 'roles.manage' },
     { href: '/app/audit-logs', label: 'Audit Logs', icon: FileText, perm: 'audit.view' },
@@ -163,7 +182,7 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
       value={{ token, profile, activeBranchId, setActiveBranchId, setSession, hasPermission, logout }}
     >
       <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
-        <aside className="hidden w-64 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 md:flex">
+        <aside className="hidden w-64 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 md:flex print:hidden">
           <div className="flex items-center gap-2.5 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
             <Building2 className="h-5 w-5 text-teal-600" />
             <div className="min-w-0">
@@ -172,7 +191,7 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <nav className="flex-1 space-y-1 px-3 py-4">
+          <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3">
             {navItems
               .filter((item) => !item.perm || hasPermission(item.perm))
               .map((item) => {
@@ -194,16 +213,15 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
                 );
               })}
 
-            <div className="pt-6">
+            <div className="pt-5">
               <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Upcoming Modules
               </div>
               <div className="mt-2 space-y-1 px-3 text-xs text-slate-500">
-                <div className="flex justify-between py-1"><span>POS & Billing</span><span>Phase 3</span></div>
-                <div className="flex justify-between py-1"><span>Inventory & FEFO</span><span>Phase 3</span></div>
-                <div className="flex justify-between py-1"><span>Purchases & GST</span><span>Phase 3</span></div>
-                <div className="flex justify-between py-1"><span>Medicine Intel</span><span>Phase 4</span></div>
-                <div className="flex justify-between py-1"><span>OCR & Gmail</span><span>Phase 5</span></div>
+                <div className="flex justify-between py-0.5"><span>Medicine Intel</span><span>Phase 4</span></div>
+                <div className="flex justify-between py-0.5"><span>OCR & Gmail</span><span>Phase 5</span></div>
+                <div className="flex justify-between py-0.5"><span>AI Assistant</span><span>Phase 6</span></div>
+                <div className="flex justify-between py-0.5"><span>Migration Agent</span><span>Phase 7</span></div>
               </div>
             </div>
           </nav>
@@ -221,8 +239,8 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
           </div>
         </aside>
 
-        <div className="flex flex-1 flex-col">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-1 flex-col min-w-0">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3 dark:border-slate-800 dark:bg-slate-900 print:hidden">
             <div className="flex items-center gap-3">
               <span className="text-xs font-medium text-slate-500">Active Branch:</span>
               <Select

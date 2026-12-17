@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { CreditCard, Package, ShoppingCart } from 'lucide-react';
 import { Badge, Card, ErrorState, LoadingState } from '@medrishi/ui';
 import { ApiClientError, apiRequest } from '@/lib/api';
 import { useTenantAuth } from '@/components/pharmacy-shell';
@@ -20,14 +22,39 @@ interface TenantDashboardDto {
     branches: number;
     employees: number;
     roles: number;
-    activeSessions: number;
+    medicines: number;
   };
-  implementedPhase: string;
-  upcomingModules: string[];
+  kpis: {
+    todaySales: number;
+    todayEstimatedGrossProfit: number;
+    monthlySales: number;
+    monthlyEstimatedGrossProfit: number;
+    inventoryCostValuation: number;
+    inventoryMrpValuation: number;
+    lowStockCount: number;
+    outOfStockCount: number;
+    expiringSoonCount: number;
+    expiredStockCount: number;
+    supplierPayables: number;
+    customerReceivables: number;
+  };
+  recentTransactions: Array<{
+    id: string;
+    invoiceNumber: string;
+    grandTotal: number;
+    syncStatus: string;
+    billedAt: string;
+  }>;
+  branchComparison: Array<{
+    branchId: string;
+    code: string;
+    name: string;
+    monthlySales: number;
+  }>;
 }
 
 export default function PharmacyDashboardPage() {
-  const { token, activeBranchId, profile } = useTenantAuth();
+  const { token, activeBranchId } = useTenantAuth();
   const [data, setData] = useState<TenantDashboardDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +80,7 @@ export default function PharmacyDashboardPage() {
     load();
   }, [load]);
 
-  if (loading) return <LoadingState label="Loading organization dashboard..." />;
+  if (loading) return <LoadingState label="Loading live pharmacy metrics..." />;
   if (error || !data) return <ErrorState message={error ?? 'No dashboard data'} onRetry={load} />;
 
   return (
@@ -65,56 +92,99 @@ export default function PharmacyDashboardPage() {
             {data.organization.legalEntityName} · Plan: {data.organization.planCode} · GST Tier: {data.organization.gstAatoTier}
           </p>
         </div>
-        <Badge tone={data.organization.status === 'ACTIVE' ? 'success' : 'warning'}>
-          {data.organization.status}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/app/pos" className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-700">
+            <CreditCard className="h-3.5 w-3.5" /> Open POS
+          </Link>
+          <Link href="/app/purchases" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            <ShoppingCart className="h-3.5 w-3.5" /> Receive GRN
+          </Link>
+          <Link href="/app/inventory" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            <Package className="h-3.5 w-3.5" /> Stock & Expiry
+          </Link>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
-          <div className="text-xs font-medium text-slate-500">Total Branches</div>
-          <div className="mt-2 text-2xl font-bold">{data.counts.branches}</div>
+          <div className="text-xs font-medium text-slate-500">Today&apos;s Sales</div>
+          <div className="mt-1.5 text-2xl font-bold">₹{data.kpis.todaySales.toFixed(2)}</div>
+          <div className="mt-1 text-xs text-emerald-600">Est. Gross Profit: ₹{data.kpis.todayEstimatedGrossProfit.toFixed(2)}</div>
         </Card>
         <Card>
-          <div className="text-xs font-medium text-slate-500">Employees</div>
-          <div className="mt-2 text-2xl font-bold">{data.counts.employees}</div>
+          <div className="text-xs font-medium text-slate-500">Monthly Sales</div>
+          <div className="mt-1.5 text-2xl font-bold">₹{data.kpis.monthlySales.toFixed(2)}</div>
+          <div className="mt-1 text-xs text-emerald-600">Est. Profit: ₹{data.kpis.monthlyEstimatedGrossProfit.toFixed(2)}</div>
         </Card>
         <Card>
-          <div className="text-xs font-medium text-slate-500">Configured Roles</div>
-          <div className="mt-2 text-2xl font-bold">{data.counts.roles}</div>
+          <div className="text-xs font-medium text-slate-500">Inventory Valuation (Cost)</div>
+          <div className="mt-1.5 text-2xl font-bold">₹{data.kpis.inventoryCostValuation.toFixed(2)}</div>
+          <div className="mt-1 text-xs text-slate-500">MRP Value: ₹{data.kpis.inventoryMrpValuation.toFixed(2)}</div>
         </Card>
         <Card>
-          <div className="text-xs font-medium text-slate-500">Active Sessions</div>
-          <div className="mt-2 text-2xl font-bold">{data.counts.activeSessions}</div>
+          <div className="text-xs font-medium text-slate-500">Payables / Receivables</div>
+          <div className="mt-1.5 text-lg font-bold">
+            ₹{data.kpis.supplierPayables.toFixed(0)} / ₹{data.kpis.customerReceivables.toFixed(0)}
+          </div>
+          <div className="mt-1 text-xs text-slate-500">{data.counts.medicines} active medicines</div>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-4">
+        <Card className="flex items-center justify-between">
+          <span className="text-xs font-medium text-slate-500">Low Stock Items</span>
+          <Badge tone={data.kpis.lowStockCount > 0 ? 'warning' : 'success'}>{data.kpis.lowStockCount}</Badge>
+        </Card>
+        <Card className="flex items-center justify-between">
+          <span className="text-xs font-medium text-slate-500">Out of Stock</span>
+          <Badge tone={data.kpis.outOfStockCount > 0 ? 'danger' : 'success'}>{data.kpis.outOfStockCount}</Badge>
+        </Card>
+        <Card className="flex items-center justify-between">
+          <span className="text-xs font-medium text-slate-500">Expiring ≤ 60 Days</span>
+          <Badge tone={data.kpis.expiringSoonCount > 0 ? 'warning' : 'success'}>{data.kpis.expiringSoonCount}</Badge>
+        </Card>
+        <Card className="flex items-center justify-between">
+          <span className="text-xs font-medium text-slate-500">Expired Batches</span>
+          <Badge tone={data.kpis.expiredStockCount > 0 ? 'danger' : 'success'}>{data.kpis.expiredStockCount}</Badge>
         </Card>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
-          <h2 className="text-base font-semibold">Effective RBAC Permissions ({profile?.permissions.length ?? 0})</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Enforced server-side on every endpoint alongside PostgreSQL Row-Level Security.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {profile?.permissions.map((perm) => (
-              <Badge key={perm} tone="info">{perm}</Badge>
-            ))}
-          </div>
+          <h2 className="mb-3 text-base font-semibold">Recent POS Transactions</h2>
+          {data.recentTransactions.length === 0 ? (
+            <p className="text-xs text-slate-500">No invoices billed yet in this branch.</p>
+          ) : (
+            <div className="space-y-2 text-sm">
+              {data.recentTransactions.map((t) => (
+                <div key={t.id} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
+                  <div>
+                    <div className="font-mono text-xs font-semibold">{t.invoiceNumber}</div>
+                    <div className="text-[11px] text-slate-500">{new Date(t.billedAt).toLocaleString()}</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge tone={t.syncStatus === 'RECONCILE_REQUIRED' ? 'warning' : 'info'}>{t.syncStatus}</Badge>
+                    <span className="font-semibold">₹{t.grandTotal.toFixed(2)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
 
         <Card>
-          <h2 className="text-base font-semibold">Phase 2 Foundation Status</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Operational modules are deliberately gated by roadmap phase — zero placeholder business figures.
-          </p>
-          <ul className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300">
-            {data.upcomingModules.map((mod) => (
-              <li key={mod} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
-                <span>{mod}</span>
-                <Badge tone="neutral">Scheduled</Badge>
-              </li>
+          <h2 className="mb-3 text-base font-semibold">Branch Monthly Sales Comparison</h2>
+          <div className="space-y-2 text-sm">
+            {data.branchComparison.map((b) => (
+              <div key={b.branchId} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
+                <div>
+                  <span className="font-mono text-xs text-slate-500">{b.code}</span>{' '}
+                  <span className="font-medium">{b.name}</span>
+                </div>
+                <span className="font-semibold">₹{b.monthlySales.toFixed(2)}</span>
+              </div>
             ))}
-          </ul>
+          </div>
         </Card>
       </div>
     </div>
