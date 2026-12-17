@@ -9,6 +9,7 @@ import {
   FileText,
   LogOut,
   Moon,
+  Pill,
   ShieldCheck,
   Sun,
   Users,
@@ -118,6 +119,7 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
   const navItems = [
     { href: '/platform/dashboard', label: 'Overview & Health', icon: Activity },
     { href: '/platform/organizations', label: 'Organizations', icon: Building2 },
+    { href: '/platform/catalog', label: 'Global Medicine Catalog', icon: Pill },
     { href: '/platform/users', label: 'Platform Operators', icon: Users },
     { href: '/platform/audit-logs', label: 'Platform Audit Logs', icon: FileText },
   ];

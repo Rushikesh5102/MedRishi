@@ -5,7 +5,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_OWNER_URL")
-  schemas  = ["platform", "tenant", "audit"]
+  schemas  = ["platform", "catalog", "tenant", "audit"]
 }
 
 // ============================================================================
@@ -543,6 +543,7 @@ model TenantMedicine {
   updatedAt          DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  catalogPack        MedicinePack?       @relation(fields: [catalogPackId], references: [id])
   batches            InventoryBatch[]
   purchaseOrderItems PurchaseOrderItem[]
   grnItems           GrnItem[]
@@ -1080,4 +1081,219 @@ model AuditEvent {
   @@index([action])
   @@map("audit_events")
   @@schema("audit")
+}
+
+// ============================================================================
+// CATALOG SCHEMA — Global Medicine Database (Platform Curated, Tenant/Public Read)
+// ============================================================================
+
+enum CatalogVerificationStatus {
+  VERIFIED
+  PENDING_REVIEW
+  DISPUTED
+  DEPRECATED
+
+  @@schema("catalog")
+}
+
+enum CatalogSourceName {
+  CDSCO
+  NPPA
+  NLEM
+  DRUGSETU
+  MIMS
+  MANUAL_CURATION
+
+  @@schema("catalog")
+}
+
+enum ReleaseCharacteristic {
+  IR
+  SR
+  XR
+  ER
+  DR
+  MD
+  CR
+
+  @@schema("catalog")
+}
+
+enum CandidateReviewStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+
+  @@schema("catalog")
+}
+
+model ActiveIngredient {
+  id               String   @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  innName          String   @map("inn_name") @db.VarChar(160)
+  normalizedName   String   @unique @map("normalized_name") @db.VarChar(160)
+  synonymsJson     Json     @default("[]") @map("synonyms_json")
+  atcCode          String?  @map("atc_code") @db.VarChar(16)
+  therapeuticClass String?  @map("therapeutic_class") @db.VarChar(120)
+  isNlemEssential  Boolean  @default(false) @map("is_nlem_essential")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  saltForms              SaltForm[]
+  formulationIngredients FormulationIngredient[]
+
+  @@index([therapeuticClass])
+  @@index([atcCode])
+  @@map("active_ingredients")
+  @@schema("catalog")
+}
+
+model SaltForm {
+  id                 String   @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  ingredientId       String   @map("ingredient_id") @db.Uuid
+  saltName           String   @map("salt_name") @db.VarChar(160)
+  normalizedSaltName String   @map("normalized_salt_name") @db.VarChar(160)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  ingredient             ActiveIngredient        @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  formulationIngredients FormulationIngredient[]
+
+  @@unique([ingredientId, normalizedSaltName])
+  @@map("salt_forms")
+  @@schema("catalog")
+}
+
+model GenericFormulation {
+  id                       String                @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  dosageForm               String                @map("dosage_form") @db.VarChar(60)
+  route                    String                @default("Oral") @db.VarChar(60)
+  releaseCharacteristic    ReleaseCharacteristic @default(IR) @map("release_characteristic")
+  compositionSummary       String                @map("composition_summary") @db.VarChar(500)
+  canonicalString          String                @map("canonical_string") @db.VarChar(500)
+  compositionSignatureHash String                @unique @map("composition_signature_hash") @db.VarChar(64)
+  createdAt                DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  ingredients FormulationIngredient[]
+  products    MedicineProduct[]
+
+  @@index([compositionSignatureHash])
+  @@map("generic_formulations")
+  @@schema("catalog")
+}
+
+model FormulationIngredient {
+  id            String  @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  formulationId String  @map("formulation_id") @db.Uuid
+  ingredientId  String  @map("ingredient_id") @db.Uuid
+  saltFormId    String? @map("salt_form_id") @db.Uuid
+  strengthValue Decimal @map("strength_value") @db.Decimal(14, 4)
+  strengthUnit  String  @map("strength_unit") @db.VarChar(24)
+
+  formulation GenericFormulation @relation(fields: [formulationId], references: [id], onDelete: Cascade)
+  ingredient  ActiveIngredient   @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  saltForm    SaltForm?          @relation(fields: [saltFormId], references: [id])
+
+  @@index([formulationId])
+  @@index([ingredientId])
+  @@map("formulation_ingredients")
+  @@schema("catalog")
+}
+
+model Manufacturer {
+  id             String   @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  legalName      String   @map("legal_name") @db.VarChar(180)
+  normalizedName String   @unique @map("normalized_name") @db.VarChar(180)
+  country        String   @default("India") @db.VarChar(60)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  manufacturedProducts MedicineProduct[] @relation("ProductManufacturer")
+  marketedProducts     MedicineProduct[] @relation("ProductMarketer")
+
+  @@map("manufacturers")
+  @@schema("catalog")
+}
+
+model MedicineProduct {
+  id                  String                    @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  brandName           String                    @map("brand_name") @db.VarChar(160)
+  normalizedBrandName String                    @map("normalized_brand_name") @db.VarChar(160)
+  formulationId       String                    @map("formulation_id") @db.Uuid
+  manufacturerId      String                    @map("manufacturer_id") @db.Uuid
+  marketerId          String?                   @map("marketer_id") @db.Uuid
+  scheduleClass       MedicineScheduleClass     @default(OTC) @map("schedule_class")
+  isBanned            Boolean                   @default(false) @map("is_banned")
+  banNotificationRef  String?                   @map("ban_notification_ref") @db.VarChar(200)
+  verificationStatus  CatalogVerificationStatus @default(VERIFIED) @map("verification_status")
+  lastVerifiedAt      DateTime                  @default(now()) @map("last_verified_at") @db.Timestamptz(6)
+  createdAt           DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  formulation  GenericFormulation @relation(fields: [formulationId], references: [id], onDelete: Cascade)
+  manufacturer Manufacturer       @relation("ProductManufacturer", fields: [manufacturerId], references: [id])
+  marketer     Manufacturer?      @relation("ProductMarketer", fields: [marketerId], references: [id])
+  packs        MedicinePack[]
+
+  @@unique([normalizedBrandName, formulationId, manufacturerId])
+  @@index([formulationId])
+  @@index([normalizedBrandName])
+  @@map("medicine_products")
+  @@schema("catalog")
+}
+
+model MedicinePack {
+  id               String   @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  productId        String   @map("product_id") @db.Uuid
+  packLabel        String   @map("pack_label") @db.VarChar(80)
+  unitsPerPack     Int      @default(10) @map("units_per_pack")
+  gtinBarcode      String?  @unique @map("gtin_barcode") @db.VarChar(64)
+  hsnCode          String   @default("3004") @map("hsn_code") @db.VarChar(12)
+  defaultGstRate   Decimal  @default(12) @map("default_gst_rate") @db.Decimal(5, 2)
+  mrpReference     Decimal? @map("mrp_reference") @db.Decimal(12, 2)
+  nppaCeilingPrice Decimal? @map("nppa_ceiling_price") @db.Decimal(12, 2)
+  isNlemScheduled  Boolean  @default(false) @map("is_nlem_scheduled")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  product         MedicineProduct  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  tenantMedicines TenantMedicine[]
+
+  @@unique([productId, packLabel])
+  @@index([gtinBarcode])
+  @@map("medicine_packs")
+  @@schema("catalog")
+}
+
+model SourceProvenance {
+  id                       String            @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  entityType               String            @map("entity_type") @db.VarChar(60)
+  entityId                 String            @map("entity_id") @db.Uuid
+  sourceName               CatalogSourceName @map("source_name")
+  sourceRecordId           String            @map("source_record_id") @db.VarChar(120)
+  sourceUrl                String?           @map("source_url") @db.VarChar(500)
+  capturedAt               DateTime          @default(now()) @map("captured_at") @db.Timestamptz(6)
+  rawPayloadJson           Json              @default("{}") @map("raw_payload_json")
+  approvedByPlatformUserId String?           @map("approved_by_platform_user_id") @db.Uuid
+
+  @@index([entityType, entityId])
+  @@map("source_provenance")
+  @@schema("catalog")
+}
+
+model IngestionCandidate {
+  id                       String                @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  sourceName               CatalogSourceName     @map("source_name")
+  sourceRecordId           String                @map("source_record_id") @db.VarChar(120)
+  brandName                String                @map("brand_name") @db.VarChar(160)
+  compositionSignatureHash String                @map("composition_signature_hash") @db.VarChar(64)
+  payloadJson              Json                  @map("payload_json")
+  duplicateProductId       String?               @map("duplicate_product_id") @db.Uuid
+  status                   CandidateReviewStatus @default(PENDING_REVIEW)
+  reviewNotes              String?               @map("review_notes") @db.VarChar(500)
+  submittedByUserId        String?               @map("submitted_by_user_id") @db.Uuid
+  reviewedByUserId         String?               @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt               DateTime?             @map("reviewed_at") @db.Timestamptz(6)
+  createdAt                DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([sourceName, sourceRecordId])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("ingestion_candidates")
+  @@schema("catalog")
 }

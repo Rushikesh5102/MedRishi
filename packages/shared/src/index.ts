@@ -1,4 +1,9 @@
-import type { PermissionKey, SystemRoleCode } from '@medrishi/types';
+import type {
+  CompositionIngredientInput,
+  PermissionKey,
+  ReleaseCharacteristic,
+  SystemRoleCode,
+} from '@medrishi/types';
 
 export interface PermissionDefinition {
   key: PermissionKey;
@@ -284,4 +289,69 @@ export function allocateFefoBatches(
   }
 
   return { allocations, remainingShortfall: needed };
+}
+
+const INN_SYNONYMS: Record<string, string> = {
+  acetaminophen: 'paracetamol',
+  amoxycillin: 'amoxicillin',
+  salbutamol: 'albuterol',
+  frusemide: 'furosemide',
+  lignocaine: 'lidocaine',
+  adrenaline: 'epinephrine',
+};
+
+export function normalizeInnName(raw: string): string {
+  const cleaned = raw.trim().toLowerCase().replace(/\s+/g, ' ');
+  return INN_SYNONYMS[cleaned] ?? cleaned;
+}
+
+export function standardizeStrength(
+  value: number,
+  unit: string,
+): { value: number; unit: string } {
+  const u = unit.trim().toLowerCase();
+  if (u === 'g' || u === 'gm' || u === 'gram') {
+    return { value: roundMoney(value * 1000), unit: 'mg' };
+  }
+  if (u === 'mcg' || u === 'ug') {
+    return { value: Math.round(value * 1000) / 1_000_000, unit: 'mg' };
+  }
+  if (u === 'l' || u === 'liter') {
+    return { value: roundMoney(value * 1000), unit: 'ml' };
+  }
+  return { value: Math.round(value * 10000) / 10000, unit: u };
+}
+
+/**
+ * Computes a deterministic canonical composition signature string & FNV/SHA-like fingerprint
+ * for O(1) exact composition matching across active ingredients, salt forms, strengths,
+ * dosage form, route, and release characteristic.
+ */
+export async function computeCompositionSignature(params: {
+  ingredients: readonly CompositionIngredientInput[];
+  dosageForm: string;
+  route: string;
+  releaseCharacteristic: ReleaseCharacteristic;
+}): Promise<{ canonicalString: string; signatureHash: string }> {
+  const normalizedIngredients = params.ingredients
+    .map((ing) => {
+      const inn = normalizeInnName(ing.innName);
+      const salt = ing.saltName ? ing.saltName.trim().toLowerCase().replace(/\s+/g, ' ') : '';
+      const std = standardizeStrength(ing.strengthValue, ing.strengthUnit);
+      return `${inn}|${salt}|${std.value}${std.unit}`;
+    })
+    .sort();
+
+  const canonicalString = [
+    normalizedIngredients.join('+'),
+    params.dosageForm.trim().toLowerCase(),
+    params.route.trim().toLowerCase(),
+    params.releaseCharacteristic.trim().toUpperCase(),
+  ].join('::');
+
+  const data = new TextEncoder().encode(canonicalString);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', data);
+  const signatureHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+
+  return { canonicalString, signatureHash };
 }

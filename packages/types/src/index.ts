@@ -197,3 +197,72 @@ export interface PosBranchSnapshot {
   snapshotGeneratedAt: string;
   medicines: PosSnapshotMedicine[];
 }
+
+export type CatalogVerificationStatus = 'VERIFIED' | 'PENDING_REVIEW' | 'DISPUTED' | 'DEPRECATED';
+
+export type CatalogSourceName = 'CDSCO' | 'NPPA' | 'NLEM' | 'DRUGSETU' | 'MIMS' | 'MANUAL_CURATION';
+
+export type ReleaseCharacteristic = 'IR' | 'SR' | 'XR' | 'ER' | 'DR' | 'MD' | 'CR';
+
+export interface CompositionIngredientInput {
+  innName: string;
+  saltName?: string | null;
+  strengthValue: number;
+  strengthUnit: string;
+}
+
+export interface IntelligenceInInventoryItem {
+  category: 'IN_INVENTORY';
+  tenantMedicineId: string;
+  catalogPackId: string | null;
+  brandName: string;
+  genericComposition: string;
+  manufacturerName: string | null;
+  dosageForm: string;
+  packLabel: string;
+  scheduleClass: MedicineScheduleClass;
+  totalAvailableUnits: number;
+  stockStatus: 'IN_STOCK' | 'LOW_STOCK';
+  batches: Array<{
+    batchId: string;
+    batchNumber: string;
+    expiryDate: string;
+    availableUnits: number;
+    mrp: number;
+  }>;
+}
+
+export interface IntelligenceCatalogItem {
+  catalogPackId: string;
+  productId: string;
+  formulationId: string;
+  brandName: string;
+  compositionSummary: string;
+  dosageForm: string;
+  route: string;
+  releaseCharacteristic: ReleaseCharacteristic;
+  manufacturerName: string;
+  marketerName: string | null;
+  packLabel: string;
+  unitsPerPack: number;
+  gtinBarcode: string | null;
+  mrpReference: number | null;
+  nppaCeilingPrice: number | null;
+  isNlemScheduled: boolean;
+  scheduleClass: MedicineScheduleClass;
+  isBanned: boolean;
+  verificationStatus: CatalogVerificationStatus;
+  varianceReasons?: string[];
+  regulatoryNotice?: string;
+}
+
+export interface MedicineIntelligenceSearchResponse {
+  query: string;
+  branchId: string;
+  inInventory: IntelligenceInInventoryItem[];
+  globalNotInInventory: IntelligenceCatalogItem[];
+  relatedCompositionMatches: IntelligenceCatalogItem[];
+  therapeuticAlternatives: IntelligenceCatalogItem[];
+  substitutionPolicyNotice: string;
+}
+

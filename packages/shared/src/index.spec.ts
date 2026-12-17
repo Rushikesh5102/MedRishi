@@ -6,7 +6,10 @@ import {
   allocateFefoBatches,
   calculateEffectivePurchaseUnitCost,
   calculateGstInclusiveLine,
+  computeCompositionSignature,
   generateUuidV7,
+  normalizeInnName,
+  standardizeStrength,
 } from './index.js';
 
 describe('@medrishi/shared', () => {
@@ -89,5 +92,32 @@ describe('@medrishi/shared', () => {
       { batchId: 'soon', batchNumber: 'B-MAR27', allocatedUnits: 5 },
       { batchId: 'later', batchNumber: 'B-DEC27', allocatedUnits: 7 },
     ]);
+  });
+
+  it('produces identical composition hashes for equivalent INNs/units and distinct hashes for salt/release differences', async () => {
+    expect(normalizeInnName('Acetaminophen')).toBe('paracetamol');
+    expect(standardizeStrength(0.5, 'g')).toEqual({ value: 500, unit: 'mg' });
+
+    const sig1 = await computeCompositionSignature({
+      ingredients: [{ innName: 'Acetaminophen', strengthValue: 0.5, strengthUnit: 'g' }],
+      dosageForm: 'Tablet',
+      route: 'Oral',
+      releaseCharacteristic: 'IR',
+    });
+    const sig2 = await computeCompositionSignature({
+      ingredients: [{ innName: 'Paracetamol', strengthValue: 500, strengthUnit: 'mg' }],
+      dosageForm: 'tablet',
+      route: 'oral',
+      releaseCharacteristic: 'IR',
+    });
+    expect(sig1.signatureHash).toBe(sig2.signatureHash);
+
+    const sigSr = await computeCompositionSignature({
+      ingredients: [{ innName: 'Paracetamol', strengthValue: 500, strengthUnit: 'mg' }],
+      dosageForm: 'Tablet',
+      route: 'Oral',
+      releaseCharacteristic: 'SR',
+    });
+    expect(sigSr.signatureHash).not.toBe(sig1.signatureHash);
   });
 });

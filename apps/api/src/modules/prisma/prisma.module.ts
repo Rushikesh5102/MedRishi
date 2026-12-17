@@ -40,6 +40,13 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
       return fn(tx);
     });
   }
+
+  withCatalogCuration<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.client.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.current_catalog_curation', 'PLATFORM', true), set_config('app.current_audit_scope', 'PLATFORM', true)`;
+      return fn(tx);
+    });
+  }
 }
 
 @Global()

@@ -4,9 +4,10 @@
 -- ============================================================================
 
 -- 1. Grant schema and table privileges to non-BYPASSRLS runtime role (medrishi_app)
-GRANT USAGE ON SCHEMA public, platform, tenant, audit TO medrishi_app;
+GRANT USAGE ON SCHEMA public, platform, catalog, tenant, audit TO medrishi_app;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA platform TO medrishi_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA catalog TO medrishi_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA tenant TO medrishi_app;
 
 -- Append-only immutable tables: revoke UPDATE & DELETE from runtime role
@@ -114,6 +115,38 @@ BEGIN
        USING (organization_id = NULLIF(current_setting(''app.current_organization_id'', true), '''')::uuid)
        WITH CHECK (organization_id = NULLIF(current_setting(''app.current_organization_id'', true), '''')::uuid)',
       tbl
+    );
+  END LOOP;
+END
+$$;
+
+-- 3b. Catalog Schema Governance: Read-only to all, Write-only under explicit Platform Curation scope
+DO $$
+DECLARE
+  ctbl text;
+  catalog_tables text[] := ARRAY[
+    'active_ingredients',
+    'salt_forms',
+    'generic_formulations',
+    'formulation_ingredients',
+    'manufacturers',
+    'medicine_products',
+    'medicine_packs',
+    'source_provenance',
+    'ingestion_candidates'
+  ];
+BEGIN
+  FOREACH ctbl IN ARRAY catalog_tables LOOP
+    EXECUTE format('ALTER TABLE catalog.%I ENABLE ROW LEVEL SECURITY', ctbl);
+    EXECUTE format('ALTER TABLE catalog.%I FORCE ROW LEVEL SECURITY', ctbl);
+    EXECUTE format('DROP POLICY IF EXISTS rls_catalog_select ON catalog.%I', ctbl);
+    EXECUTE format('DROP POLICY IF EXISTS rls_catalog_write ON catalog.%I', ctbl);
+    EXECUTE format('CREATE POLICY rls_catalog_select ON catalog.%I FOR SELECT USING (true)', ctbl);
+    EXECUTE format(
+      'CREATE POLICY rls_catalog_write ON catalog.%I FOR ALL
+       USING (current_setting(''app.current_catalog_curation'', true) = ''PLATFORM'')
+       WITH CHECK (current_setting(''app.current_catalog_curation'', true) = ''PLATFORM'')',
+      ctbl
     );
   END LOOP;
 END

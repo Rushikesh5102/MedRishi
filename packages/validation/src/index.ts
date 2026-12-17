@@ -339,3 +339,54 @@ export type CreateStockTransferInput = z.infer<typeof createStockTransferSchema>
 export type CreatePosInvoiceInput = z.infer<typeof createPosInvoiceSchema>;
 export type PosSyncBatchInput = z.infer<typeof posSyncBatchSchema>;
 export type CreateSalesReturnInput = z.infer<typeof createSalesReturnSchema>;
+
+// ============================================================================
+// PHASE 4: GLOBAL MEDICINE CATALOG, INGESTION & INTELLIGENCE
+// ============================================================================
+
+export const catalogIngredientInputSchema = z.object({
+  innName: z.string().trim().min(2).max(160),
+  saltName: z.string().trim().max(160).optional(),
+  strengthValue: z.coerce.number().positive().max(1000000),
+  strengthUnit: z.string().trim().min(1).max(24),
+  atcCode: z.string().trim().max(16).optional(),
+  therapeuticClass: z.string().trim().max(120).optional(),
+  isNlemEssential: z.boolean().default(false),
+});
+
+export const submitCatalogCandidateSchema = z.object({
+  sourceName: z.enum(['CDSCO', 'NPPA', 'NLEM', 'DRUGSETU', 'MIMS', 'MANUAL_CURATION']),
+  sourceRecordId: z.string().trim().min(1).max(120),
+  sourceUrl: z.string().trim().url().max(500).optional(),
+  brandName: z.string().trim().min(2).max(160),
+  manufacturerName: z.string().trim().min(2).max(180),
+  marketerName: z.string().trim().max(180).optional(),
+  dosageForm: z.string().trim().min(2).max(60),
+  route: z.string().trim().min(2).max(60).default('Oral'),
+  releaseCharacteristic: z.enum(['IR', 'SR', 'XR', 'ER', 'DR', 'MD', 'CR']).default('IR'),
+  scheduleClass: z.enum(['OTC', 'H', 'H1', 'X', 'G', 'NDPS', 'C_C1']).default('OTC'),
+  isBanned: z.boolean().default(false),
+  banNotificationRef: z.string().trim().max(200).optional(),
+  packLabel: z.string().trim().min(2).max(80).default('Strip of 10'),
+  unitsPerPack: z.coerce.number().int().min(1).max(1000).default(10),
+  gtinBarcode: z.string().trim().min(8).max(64).optional(),
+  hsnCode: z.string().trim().regex(/^[0-9]{4,8}$/).default('3004'),
+  defaultGstRate: z.coerce.number().min(0).max(28).default(12),
+  mrpReference: z.coerce.number().positive().max(1000000).optional(),
+  nppaCeilingPrice: z.coerce.number().positive().max(1000000).optional(),
+  isNlemScheduled: z.boolean().default(false),
+  ingredients: z.array(catalogIngredientInputSchema).min(1).max(12),
+});
+
+export const reviewCatalogCandidateSchema = z.object({
+  decision: z.enum(['APPROVE', 'REJECT']),
+  reviewNotes: z.string().trim().max(500).optional(),
+});
+
+export const linkTenantMedicineCatalogSchema = z.object({
+  catalogPackId: z.string().uuid(),
+});
+
+export type SubmitCatalogCandidateInput = z.infer<typeof submitCatalogCandidateSchema>;
+export type ReviewCatalogCandidateInput = z.infer<typeof reviewCatalogCandidateSchema>;
+export type LinkTenantMedicineCatalogInput = z.infer<typeof linkTenantMedicineCatalogSchema>;

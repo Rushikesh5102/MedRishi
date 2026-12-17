@@ -2,6 +2,14 @@
 
 All notable changes to MedRishi architecture, documentation, schemas, and software will be documented in this file.
 
+## [0.4.0] - 2026-12-17 (Phase 4 — Global Medicine Database & Intelligence Engine)
+### Added
+- **Composition Normalizer (`@medrishi/shared`):** `normalizeInnName()`, `standardizeStrength()`, and Web Crypto SHA-256 `computeCompositionSignature()` for deterministic exact composition matching.
+- **Database (`@medrishi/db`):** Prisma migration `20261217133714_phase4_global_medicine_catalog` creating the `catalog` schema (`active_ingredients`, `salt_forms`, `generic_formulations`, `formulation_ingredients`, `manufacturers`, `medicine_products`, `medicine_packs`, `source_provenance`, `ingestion_candidates`) with PostgreSQL RLS restricting writes to `app.current_catalog_curation = 'PLATFORM'`.
+- **Backend (`@medrishi/api`):** `CatalogService` & `PlatformCatalogController` (`/api/v1/platform/catalog/*`), `MedicineIntelligenceService` & `MedicineIntelligenceController` (`/api/v1/app/medicines/intelligence/*` — 4-category search, side-by-side comparison, 1-click tenant import).
+- **Frontend (`@medrishi/web`):** Developer Control Center Global Catalog & Verification Queue (`/platform/catalog`) and Pharmacy Medicine Intelligence 4-category search + comparison UI (`/app/intelligence`).
+- **Tests:** Added canonical composition unit test in `@medrishi/shared` (`6/6` passed) and `apps/api/test/phase4.integration.spec.ts` (`3/3` passed; total `16/16` integration tests passing).
+
 ## [0.3.0] - 2026-12-17 (Phase 3 — Core Pharmacy Operations & Offline POS)
 ### Added
 - **Shared Calculators (`@medrishi/shared`):** Isomorphic Web Crypto `generateUuidV7()`, `calculateGstInclusiveLine()`, `calculateEffectivePurchaseUnitCost()`, `allocateFefoBatches()`, and `DEFAULT_CHART_OF_ACCOUNTS`.

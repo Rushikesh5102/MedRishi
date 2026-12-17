@@ -31,11 +31,13 @@
 
 *Note: Native Tauri ESC/POS USB thermal bridge and live GSP IRP e-Invoice signing credentials are scheduled for desktop/production hardening.*
 
-### Phase 4: Global Medicine Database & Intelligence Engine (Weeks 11–14)
-- Canonical Global Medicine Schema (`catalog` schema: ingredients, salts, formulations, brands, manufacturers, packs, GTINs, regulatory tags).
-- Ingestion & Synchronization Engine (CDSCO/NPPA/NLEM parsers + DrugSetu adapter + human verification queue in Developer Control Center).
-- Exact Composition Matching & 4-Category Search Engine (In Inventory / Global Not Stocked / Related Composition / Therapeutic Alternatives with substitution guardrails).
-- Side-by-side Medicine Comparison & Meilisearch indexing.
+### Phase 4: Global Medicine Database & Intelligence Engine — *Completed*
+- Canonical Global Medicine Schema (`catalog` schema: `active_ingredients`, `salt_forms`, `generic_formulations` with deterministic `composition_signature_hash`, `formulation_ingredients`, `manufacturers`, `medicine_products`, `medicine_packs`, `source_provenance`, `ingestion_candidates`) with PostgreSQL RLS write-isolation.
+- Ingestion & Synchronization Queue (`/platform/catalog`) with duplicate detection, human Curator Approval/Rejection workflow, CDSCO/NPPA regulatory ban flagging, and honest DrugSetu/MIMS provider configuration status.
+- Exact Composition Matching & 4-Category Search Engine (`/app/intelligence`: `inInventory`, `globalNotInInventory`, `relatedCompositionMatches` with explicit salt/strength/release variance explanations, `therapeuticAlternatives` with Pharmacy Practice Regulations 2015 Reg. 4.3 non-substitution notice).
+- Side-by-side Medicine Comparison (2–4 packs) and 1-click Import/Link to Pharmacy Medicine Master.
+
+*Note: Meilisearch typo-tolerant indexing is scheduled with Phase 8 Public Portal.*
 
 ### Phase 5: Document Intelligence, OCR & Email/Messaging Automation (Weeks 15–18)
 - Python PaddleOCR / PDF / Excel extraction pipeline + structured LLM extraction with field-level confidence scores.

@@ -165,7 +165,8 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
   }> = [
     { href: '/app/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { href: '/app/pos', label: 'Billing & POS', icon: CreditCard, perm: 'sales.create' },
-    { href: '/app/medicines', label: 'Medicines', icon: Pill, perm: 'medicine.view' },
+    { href: '/app/intelligence', label: 'Medicine Intelligence', icon: Pill, perm: 'medicine.view' },
+    { href: '/app/medicines', label: 'Medicine Master', icon: Pill, perm: 'medicine.view' },
     { href: '/app/inventory', label: 'Inventory & Batches', icon: Package, perm: 'inventory.view' },
     { href: '/app/purchases', label: 'Purchases & GRN', icon: ShoppingCart, perm: 'purchase.view' },
     { href: '/app/suppliers', label: 'Suppliers', icon: Truck, perm: 'purchase.view' },
