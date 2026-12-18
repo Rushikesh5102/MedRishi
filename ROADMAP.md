@@ -39,12 +39,12 @@
 
 *Note: Meilisearch typo-tolerant indexing is scheduled with Phase 8 Public Portal.*
 
-### Phase 5: Document Intelligence, OCR & Email/Messaging Automation (Weeks 15–18)
-- Python PaddleOCR / PDF / Excel extraction pipeline + structured LLM extraction with field-level confidence scores.
-- Purchase Invoice OCR → Global Medicine Matching → Pending GRN Draft → Mandatory Human Approval.
-- Prescription Capture & Verification Screen (allergy/duplicate/interaction/schedule flags; never auto-rewrites illegible fields).
-- Phase 5A: Dedicated Invoice-Forwarding Email (`inbound` webhook) + Phase 5B: Gmail OAuth (`gmail.readonly`) integration.
-- WhatsApp Business Cloud API integration (DPDP consent-gated transactional invoices, refill reminders, opt-out handling).
+### Phase 5: Document Intelligence, OCR & Email/Messaging Automation — *Completed*
+- Python FastAPI OCR sidecar (`services/ocr-service` supporting CSV/Excel/PDF text + optional PaddleOCR) plus native CSV invoice parser in NestJS.
+- Purchase Invoice Ingestion (`document_ingestion_jobs`) with SHA-256 duplicate invoice blocking, automatic medicine matching, confidence/math warnings, and Pending GRN Drafts requiring human approval (`/app/documents`).
+- Prescription Capture & Verification (`/app/prescriptions`) with customer allergy matching, duplicate active ingredient detection, illegible-field flagging, and strict Registered Pharmacist verification.
+- Stage 1 Dedicated Branch Invoice-Forwarding Email (`invoices+<hmac>@ingest.medrishi.in`) with allowed distributor sender domain filtering + Stage 2 Gmail OAuth (`gmail.readonly` only) boundary.
+- WhatsApp Business Cloud API integration (`/app/integrations`) with strict DPDP transactional vs marketing consent enforcement and instant `STOP` opt-out webhook.
 
 ### Phase 6: AI Pharmacy Assistant & Business Intelligence (Weeks 19–22)
 - Provider-independent LLM Router + Permission-aware RAG (`pgvector`) + Read-only SQL/Analytics Tooling with source citations & confidence badges.

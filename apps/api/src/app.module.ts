@@ -12,6 +12,7 @@ import { PlatformModule } from './modules/platform/platform.module.js';
 import { TenantModule } from './modules/tenant/tenant.module.js';
 import { PharmacyModule } from './modules/pharmacy/pharmacy.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
+import { AutomationModule } from './modules/automation/automation.module.js';
 import {
   AllExceptionsFilter,
   CorrelationIdMiddleware,
@@ -39,6 +40,7 @@ import {
     TenantModule,
     PharmacyModule,
     CatalogModule,
+    AutomationModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

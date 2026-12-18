@@ -390,3 +390,89 @@ export const linkTenantMedicineCatalogSchema = z.object({
 export type SubmitCatalogCandidateInput = z.infer<typeof submitCatalogCandidateSchema>;
 export type ReviewCatalogCandidateInput = z.infer<typeof reviewCatalogCandidateSchema>;
 export type LinkTenantMedicineCatalogInput = z.infer<typeof linkTenantMedicineCatalogSchema>;
+
+// ============================================================================
+// PHASE 5: DOCUMENT INTELLIGENCE, PRESCRIPTIONS, EMAIL/GMAIL & WHATSAPP
+// ============================================================================
+
+export const extractedInvoiceItemSchema = z.object({
+  rawMedicineName: z.string().trim().min(1).max(200),
+  matchedTenantMedicineId: z.string().uuid().optional().nullable(),
+  matchedCatalogPackId: z.string().uuid().optional().nullable(),
+  batchNumber: z.string().trim().min(1).max(60).toUpperCase(),
+  expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  billedQtyUnits: z.coerce.number().int().min(1).max(1000000),
+  freeQtyUnits: z.coerce.number().int().min(0).max(1000000).default(0),
+  purchaseRatePerUnit: z.coerce.number().nonnegative().max(1000000),
+  mrpPerUnit: z.coerce.number().positive().max(1000000),
+  discountPct: z.coerce.number().min(0).max(100).default(0),
+  gstRate: z.coerce.number().min(0).max(28).default(12),
+});
+
+export const approveDocumentToGrnSchema = z.object({
+  supplierId: z.string().uuid(),
+  supplierInvoiceNo: z.string().trim().min(1).max(60),
+  supplierInvoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  items: z.array(extractedInvoiceItemSchema).min(1).max(250),
+});
+
+export const createPrescriptionSchema = z.object({
+  customerId: z.string().uuid().optional(),
+  patientName: z.string().trim().min(2).max(120),
+  prescriberName: z.string().trim().min(2).max(120),
+  prescriberRegNo: z.string().trim().max(60).optional(),
+  rxDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  notes: z.string().trim().max(500).optional(),
+  items: z
+    .array(
+      z.object({
+        rawText: z.string().trim().min(1).max(200),
+        tenantMedicineId: z.string().uuid().optional(),
+        activeIngredientHint: z.string().trim().max(160).optional(),
+        strengthText: z.string().trim().max(60).optional(),
+        quantityUnits: z.coerce.number().int().min(1).max(10000).optional(),
+        dosageInstructions: z.string().trim().max(240).optional(),
+        isIllegible: z.boolean().default(false),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+
+export const verifyPrescriptionSchema = z.object({
+  decision: z.enum(['VERIFIED', 'REJECTED']),
+  pharmacistNotes: z.string().trim().max(500).optional(),
+});
+
+export const updateEmailForwardingSchema = z.object({
+  allowedSenderDomains: z.array(z.string().trim().toLowerCase().max(120)).max(50),
+});
+
+export const inboundEmailWebhookSchema = z.object({
+  recipientAddress: z.string().trim().email(),
+  senderEmail: z.string().trim().email(),
+  subject: z.string().trim().max(300),
+  attachmentFilename: z.string().trim().min(1).max(200),
+  attachmentMimeType: z.string().trim().min(3).max(100),
+  attachmentBase64: z.string().min(4).max(10_000_000),
+});
+
+export const sendWhatsAppMessageSchema = z.object({
+  customerId: z.string().uuid(),
+  category: z.enum(['TRANSACTIONAL', 'MARKETING_REFILL']),
+  templateName: z.string().trim().min(2).max(100),
+  bodyPreview: z.string().trim().min(2).max(500),
+});
+
+export const whatsAppInboundWebhookSchema = z.object({
+  fromPhone: z.string().trim().regex(/^[6-9][0-9]{9}$/),
+  messageText: z.string().trim().min(1).max(500),
+});
+
+export type ApproveDocumentToGrnInput = z.infer<typeof approveDocumentToGrnSchema>;
+export type CreatePrescriptionInput = z.infer<typeof createPrescriptionSchema>;
+export type VerifyPrescriptionInput = z.infer<typeof verifyPrescriptionSchema>;
+export type UpdateEmailForwardingInput = z.infer<typeof updateEmailForwardingSchema>;
+export type InboundEmailWebhookInput = z.infer<typeof inboundEmailWebhookSchema>;
+export type SendWhatsAppMessageInput = z.infer<typeof sendWhatsAppMessageSchema>;
+export type WhatsAppInboundWebhookInput = z.infer<typeof whatsAppInboundWebhookSchema>;

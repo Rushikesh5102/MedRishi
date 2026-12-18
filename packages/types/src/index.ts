@@ -266,3 +266,44 @@ export interface MedicineIntelligenceSearchResponse {
   substitutionPolicyNotice: string;
 }
 
+export type DocumentType =
+  | 'PURCHASE_INVOICE'
+  | 'PRESCRIPTION'
+  | 'DELIVERY_NOTE'
+  | 'SUPPLIER_STATEMENT'
+  | 'PAYMENT_RECEIPT';
+
+export type DocumentSourceChannel = 'MANUAL_UPLOAD' | 'EMAIL_FORWARD' | 'GMAIL_OAUTH';
+
+export type DocumentJobStatus =
+  | 'QUEUED'
+  | 'EXTRACTED'
+  | 'NEEDS_REVIEW'
+  | 'APPROVED_TO_GRN'
+  | 'REJECTED';
+
+export interface ExtractedInvoiceLineItem {
+  rawMedicineName: string;
+  matchedTenantMedicineId?: string | null;
+  matchedCatalogPackId?: string | null;
+  matchedBrandName?: string | null;
+  batchNumber: string;
+  expiryDate: string;
+  billedQtyUnits: number;
+  freeQtyUnits: number;
+  purchaseRatePerUnit: number;
+  mrpPerUnit: number;
+  discountPct: number;
+  gstRate: number;
+  lineTotal: number;
+  confidence: number;
+  mathValid: boolean;
+}
+
+export interface PrescriptionSafetyWarning {
+  severity: 'HIGH' | 'MEDIUM' | 'INFO';
+  code: 'PATIENT_ALLERGY_MATCH' | 'DUPLICATE_ACTIVE_INGREDIENT' | 'SCHEDULE_CONTROLLED' | 'ILLEGIBLE_FIELD';
+  message: string;
+}
+
+

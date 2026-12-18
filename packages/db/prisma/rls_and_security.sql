@@ -103,7 +103,11 @@ DECLARE
     'statutory_register_entries',
     'accounting_accounts',
     'journal_entries',
-    'journal_lines'
+    'journal_lines',
+    'document_ingestion_jobs',
+    'prescriptions',
+    'email_integration_configs',
+    'whatsapp_message_logs'
   ];
 BEGIN
   FOREACH tbl IN ARRAY tenant_tables LOOP

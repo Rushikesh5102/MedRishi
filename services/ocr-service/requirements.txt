@@ -1,0 +1,8 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.34.0
+python-multipart>=0.0.20
+openpyxl>=3.1.5
+pdfplumber>=0.11.4
+# Optional heavy OCR engine (uncomment in GPU/CPU OCR container image):
+# paddlepaddle>=2.6.2
+# paddleocr>=2.8.1

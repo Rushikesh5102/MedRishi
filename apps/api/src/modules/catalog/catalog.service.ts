@@ -236,6 +236,19 @@ export class CatalogService {
                 isNlemEssential: ing.isNlemEssential ?? false,
               },
             });
+          } else if (
+            (!activeIng.therapeuticClass && ing.therapeuticClass) ||
+            (!activeIng.atcCode && ing.atcCode)
+          ) {
+            activeIng = await tx.activeIngredient.update({
+              where: { id: activeIng.id },
+              data: {
+                ...(ing.therapeuticClass && !activeIng.therapeuticClass
+                  ? { therapeuticClass: ing.therapeuticClass }
+                  : {}),
+                ...(ing.atcCode && !activeIng.atcCode ? { atcCode: ing.atcCode } : {}),
+              },
+            });
           }
 
           let saltFormId: string | null = null;

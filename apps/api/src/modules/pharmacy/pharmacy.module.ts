@@ -18,5 +18,6 @@ import { ComplianceAccountingController } from './compliance-accounting.controll
     ComplianceAccountingController,
   ],
   providers: [AccountingService, InventoryService, PurchasesCustomersService, PosService],
+  exports: [PurchasesCustomersService, AccountingService],
 })
 export class PharmacyModule {}

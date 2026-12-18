@@ -2,6 +2,14 @@
 
 All notable changes to MedRishi architecture, documentation, schemas, and software will be documented in this file.
 
+## [0.5.0] - 2026-12-19 (Phase 5 — Document Intelligence, OCR & Email/Messaging Automation)
+### Added
+- **OCR Sidecar (`services/ocr-service`):** FastAPI service with CSV/XLSX/PDF extraction and optional PaddleOCR support.
+- **Database (`@medrishi/db`):** Prisma migration `20261218230950_phase5_document_ocr_integrations` adding `document_ingestion_jobs`, `prescriptions`, `email_integration_configs`, and `whatsapp_message_logs` with `FORCE ROW LEVEL SECURITY`.
+- **Backend (`@medrishi/api`):** `AutomationModule` (`DocumentIntelligenceService`, `PrescriptionService`, `IntegrationsService`, `AutomationController`) with SHA-256 duplicate blocking, human-approved GRN posting, Registered Pharmacist Rx verification, Stage 1 email forwarding + Stage 2 Gmail OAuth boundary, and DPDP-gated WhatsApp delivery + `STOP` opt-out.
+- **Frontend (`@medrishi/web`):** Added `/app/documents`, `/app/prescriptions`, and `/app/integrations` pages (`27` Next.js routes).
+- **Tests:** Added `apps/api/test/phase5.integration.spec.ts` (`3/3` passed; total `19/19` integration tests and `9/9` unit tests passing).
+
 ## [0.4.0] - 2026-12-17 (Phase 4 — Global Medicine Database & Intelligence Engine)
 ### Added
 - **Composition Normalizer (`@medrishi/shared`):** `normalizeInnName()`, `standardizeStrength()`, and Web Crypto SHA-256 `computeCompositionSignature()` for deterministic exact composition matching.

@@ -1,7 +1,7 @@
 # Project Status (PROJECT_STATUS.md)
 
-**Last Updated:** 2026-12-17  
-**Current Phase:** Phase 4 — Global Medicine Database & Intelligence Engine (**COMPLETE** — Ready for Phase 5 Authorization)
+**Last Updated:** 2026-12-19  
+**Current Phase:** Phase 5 — Document Intelligence, OCR & Email/Messaging Automation (**COMPLETE** — Ready for Phase 6 Authorization)
 
 ---
 
@@ -13,9 +13,9 @@
 | **Phase 1** | Research & Architecture | **COMPLETE** | 17 specification documents authored and decisions approved. |
 | **Phase 2** | Foundation & Platform Core | **COMPLETE** | Monorepo, Git, Docker Postgres 16 + Redis 7, Prisma multi-schema, RLS, Platform & Tenant Auth isolation, 8-role/18-permission RBAC, immutable audit trail, Developer Control Center UI, Pharmacy Admin shell. |
 | **Phase 3** | Core Pharmacy Operations & Offline POS | **COMPLETE** | Tenant Medicine Master, Batch FEFO allocation, append-only `stock_movements` ledger, inter-branch transfers, Suppliers & GRN, DPDP-aware Customers, Indian GST HSN POS + Sales Returns, IndexedDB Offline POS Outbox + Sync Reconciliation, Schedule H1/X/NDPS registers, Trial Balance & GSTR-1/3B summary. |
-| **Phase 4** | Global Medicine DB & Intelligence Engine | **COMPLETE** | Canonical `catalog` schema (`active_ingredients`, `salt_forms`, `generic_formulations`, `medicine_products`, `medicine_packs`, `source_provenance`, `ingestion_candidates`) with PostgreSQL RLS write-isolation, SHA-256 `composition_signature_hash` normalizer, Curator Approval Queue (`/platform/catalog`), honest DrugSetu/MIMS provider boundary (`NOT_CONFIGURED` without key), 4-Category Medicine Intelligence Search (`/app/intelligence`), Side-by-Side Comparison, and 1-click Tenant Master Import. |
-| **Phase 5** | Document Intelligence, OCR & Gmail | NOT IMPLEMENTED | Next scheduled phase (PaddleOCR, Purchase Invoice OCR, Phase 5A Forwarding Email, Phase 5B Gmail OAuth). |
-| **Phase 6** | AI Pharmacy Assistant & Forecasting | NOT IMPLEMENTED | Depends on Phases 3–5. |
+| **Phase 4** | Global Medicine DB & Intelligence Engine | **COMPLETE** | Canonical `catalog` schema with PostgreSQL RLS write-isolation, SHA-256 `composition_signature_hash` normalizer, Curator Approval Queue (`/platform/catalog`), honest DrugSetu/MIMS provider boundary, 4-Category Medicine Intelligence Search (`/app/intelligence`), Side-by-Side Comparison, and 1-click Tenant Master Import. |
+| **Phase 5** | Document Intelligence, OCR & Gmail/WhatsApp | **COMPLETE** | Python FastAPI OCR sidecar (`services/ocr-service`), Document Ingestion & Pending GRN Drafts with SHA-256 duplicate blocking & human approval (`/app/documents`), Prescription Capture & Registered Pharmacist Verification with allergy/duplicate-ingredient/illegible safety flags (`/app/prescriptions`), Stage 1 Dedicated Invoice-Forwarding Email + Stage 2 Gmail OAuth (`gmail.readonly`) boundary, and DPDP consent-gated WhatsApp Cloud API + `STOP` opt-out (`/app/integrations`). |
+| **Phase 6** | AI Pharmacy Assistant & Forecasting | NOT IMPLEMENTED | Next scheduled phase (Permission-aware RAG, natural-language inventory/sales analytics, demand forecasting). |
 | **Phase 7** | Universal Windows Migration Agent | NOT IMPLEMENTED | Depends on Phases 3–4. |
 | **Phase 8** | Public Portal & SEO | NOT IMPLEMENTED | Depends on Phase 4. |
 | **Phase 9** | Hardening, Security Audit & Launch Prep | NOT IMPLEMENTED | Depends on Phases 2–8. |
@@ -27,7 +27,8 @@
 | ID | Item | Severity | Status / Mitigation |
 | :--- | :--- | :--- | :--- |
 | **R-01** | **Commercial Drug DB Licensing (DrugSetu / MIMS)** | High | Adapter boundary implemented (`NOT_CONFIGURED` without key); commercial license contract required before bulk ingestion & Public Portal caching. |
-| **R-02** | **Google OAuth CASA Assessment (Gmail Phase 5B)** | Medium | Deferred to Phase 5B; Phase 5A invoice forwarding requires zero CASA. |
-| **R-03** | **Legacy ERP Schema Fixtures (Marg / Medisoft / SWIL)** | High | Requires sample anonymized pharmacy backups prior to Phase 7 adapter testing. |
-| **R-04** | **Meilisearch Indexing for Typo-Tolerant Public Search** | Low | PostgreSQL `catalog` queries serve Phase 4 cleanly; Meilisearch sync scheduled with Phase 8 Public Portal. |
-| **R-05** | **Legal Counsel Review (Drugs Rules / DPDP / SaMD)** | High | Mandatory prior to commercial launch (Phase 9). |
+| **R-02** | **Google OAuth CASA Assessment (Gmail Phase 5B)** | Medium | Stage 1 Forwarding Email is live; Stage 2 `gmail.readonly` OAuth returns `503 GMAIL_OAUTH_NOT_CONFIGURED` until Google OAuth credentials + CASA audit are provisioned. |
+| **R-03** | **WhatsApp Business Cloud API Credentials** | Medium | DPDP consent gating & `STOP` opt-out are live; live Meta delivery requires `WHATSAPP_ACCESS_TOKEN` & `WHATSAPP_PHONE_NUMBER_ID`. |
+| **R-04** | **Python PaddleOCR Sidecar Deployment** | Low | `services/ocr-service` FastAPI service built; CSV invoices parse natively in Node, while binary PDF/Image OCR requires running `ocr-service` (`OCR_SERVICE_URL`). |
+| **R-05** | **Legacy ERP Schema Fixtures (Marg / Medisoft / SWIL)** | High | Requires sample anonymized pharmacy backups prior to Phase 7 adapter testing. |
+| **R-06** | **Legal Counsel Review (Drugs Rules / DPDP / SaMD)** | High | Mandatory prior to commercial launch (Phase 9). |

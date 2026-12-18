@@ -253,6 +253,49 @@ enum AccountType {
   @@schema("tenant")
 }
 
+enum DocumentType {
+  PURCHASE_INVOICE
+  PRESCRIPTION
+  DELIVERY_NOTE
+  SUPPLIER_STATEMENT
+  PAYMENT_RECEIPT
+
+  @@schema("tenant")
+}
+
+enum DocumentSourceChannel {
+  MANUAL_UPLOAD
+  EMAIL_FORWARD
+  GMAIL_OAUTH
+
+  @@schema("tenant")
+}
+
+enum DocumentJobStatus {
+  QUEUED
+  EXTRACTED
+  NEEDS_REVIEW
+  APPROVED_TO_GRN
+  REJECTED
+
+  @@schema("tenant")
+}
+
+enum PrescriptionVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+
+  @@schema("tenant")
+}
+
+enum WhatsAppMessageCategory {
+  TRANSACTIONAL
+  MARKETING_REFILL
+
+  @@schema("tenant")
+}
+
 model Organization {
   id                 String               @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
   name               String               @db.VarChar(160)
@@ -299,6 +342,10 @@ model Organization {
   accountingAccounts       AccountingAccount[]
   journalEntries           JournalEntry[]
   journalLines             JournalLine[]
+  documentIngestionJobs    DocumentIngestionJob[]
+  prescriptions            Prescription[]
+  emailIntegrationConfigs  EmailIntegrationConfig[]
+  whatsAppMessageLogs      WhatsAppMessageLog[]
 
   @@index([status])
   @@map("organizations")
@@ -333,6 +380,9 @@ model Branch {
   transfersIn              StockTransfer[]          @relation("TransferToBranch")
   statutoryRegisterEntries StatutoryRegisterEntry[]
   journalEntries           JournalEntry[]
+  documentIngestionJobs    DocumentIngestionJob[]
+  prescriptions            Prescription[]
+  emailIntegrationConfig   EmailIntegrationConfig?
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -1046,6 +1096,104 @@ model JournalLine {
 
   @@index([organizationId, accountId])
   @@map("journal_lines")
+  @@schema("tenant")
+}
+
+model DocumentIngestionJob {
+  id                  String                @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId      String                @map("organization_id") @db.Uuid
+  branchId            String                @map("branch_id") @db.Uuid
+  documentType        DocumentType          @map("document_type")
+  sourceChannel       DocumentSourceChannel @map("source_channel")
+  fileName            String                @map("file_name") @db.VarChar(200)
+  mimeType            String                @map("mime_type") @db.VarChar(100)
+  contentSha256       String                @map("content_sha256") @db.VarChar(64)
+  senderEmail         String?               @map("sender_email") @db.VarChar(255)
+  status              DocumentJobStatus     @default(QUEUED)
+  ocrEngine           String?               @map("ocr_engine") @db.VarChar(60)
+  overallConfidence   Decimal?              @map("overall_confidence") @db.Decimal(4, 3)
+  extractedJson       Json                  @default("{}") @map("extracted_json")
+  warningsJson        Json                  @default("[]") @map("warnings_json")
+  approvedGrnId       String?               @map("approved_grn_id") @db.Uuid
+  submittedByUserId   String?               @map("submitted_by_user_id") @db.Uuid
+  reviewedByUserId    String?               @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt          DateTime?             @map("reviewed_at") @db.Timestamptz(6)
+  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branch       Branch       @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, contentSha256])
+  @@index([organizationId, branchId, createdAt(sort: Desc)])
+  @@map("document_ingestion_jobs")
+  @@schema("tenant")
+}
+
+model Prescription {
+  id                     String                         @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId         String                         @map("organization_id") @db.Uuid
+  branchId               String                         @map("branch_id") @db.Uuid
+  customerId             String?                        @map("customer_id") @db.Uuid
+  patientName            String                         @map("patient_name") @db.VarChar(120)
+  prescriberName         String                         @map("prescriber_name") @db.VarChar(120)
+  prescriberRegNo        String?                        @map("prescriber_reg_no") @db.VarChar(60)
+  rxDate                 DateTime                       @map("rx_date") @db.Date
+  notes                  String?                        @db.VarChar(500)
+  itemsJson              Json                           @default("[]") @map("items_json")
+  safetyWarningsJson     Json                           @default("[]") @map("safety_warnings_json")
+  verificationStatus     PrescriptionVerificationStatus @default(PENDING) @map("verification_status")
+  pharmacistNotes        String?                        @map("pharmacist_notes") @db.VarChar(500)
+  verifiedByPharmacistId String?                        @map("verified_by_pharmacist_id") @db.Uuid
+  verifiedAt             DateTime?                      @map("verified_at") @db.Timestamptz(6)
+  createdByUserId        String                         @map("created_by_user_id") @db.Uuid
+  createdAt              DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branch       Branch       @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, branchId, verificationStatus])
+  @@map("prescriptions")
+  @@schema("tenant")
+}
+
+model EmailIntegrationConfig {
+  id                       String    @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId           String    @map("organization_id") @db.Uuid
+  branchId                 String    @unique @map("branch_id") @db.Uuid
+  forwardingAddress        String    @unique @map("forwarding_address") @db.VarChar(160)
+  forwardingToken          String    @map("forwarding_token") @db.VarChar(64)
+  allowedSenderDomainsJson Json      @default("[]") @map("allowed_sender_domains_json")
+  gmailConnectedEmail      String?   @map("gmail_connected_email") @db.VarChar(255)
+  gmailRefreshTokenEnc     String?   @map("gmail_refresh_token_enc") @db.Text
+  gmailStatus              String    @default("NOT_CONFIGURED") @map("gmail_status") @db.VarChar(32)
+  lastSyncedAt             DateTime? @map("last_synced_at") @db.Timestamptz(6)
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branch       Branch       @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("email_integration_configs")
+  @@schema("tenant")
+}
+
+model WhatsAppMessageLog {
+  id                String                  @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId    String                  @map("organization_id") @db.Uuid
+  customerId        String                  @map("customer_id") @db.Uuid
+  category          WhatsAppMessageCategory
+  templateName      String                  @map("template_name") @db.VarChar(100)
+  bodyPreview       String                  @map("body_preview") @db.VarChar(500)
+  status            String                  @db.VarChar(32)
+  providerMessageId String?                 @map("provider_message_id") @db.VarChar(120)
+  actorUserId       String?                 @map("actor_user_id") @db.Uuid
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("whatsapp_message_logs")
   @@schema("tenant")
 }
 

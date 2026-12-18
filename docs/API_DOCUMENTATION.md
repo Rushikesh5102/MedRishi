@@ -1,6 +1,6 @@
 # API Documentation & Contract Standards (API_DOCUMENTATION.md)
 
-> **Implementation Status (Phase 4):** `/api/v1/health/*`, `/api/v1/platform/*` (auth, dashboard, organizations, users, audit-logs, catalog/providers/packs/candidates/review/regulatory), and `/api/v1/app/*` (auth, dashboard, branches, licenses, terminals, roles, employees, audit-logs, medicines, medicines/intelligence/search/compare/import, inventory, suppliers, purchases, customers, pos, compliance/registers, accounting, gst/summary) are **implemented and tested**. Endpoints listed below for Prescriptions OCR, Gmail/WhatsApp, AI Assistant, Public Portal, and Migration Agent represent **Phase 5–8 planned contracts**.
+> **Implementation Status (Phase 5):** `/api/v1/health/*`, `/api/v1/platform/*`, and `/api/v1/app/*` (including `documents/*`, `prescriptions/*`, `integrations/email/*`, `integrations/gmail/*`, and `integrations/whatsapp/*`) are **implemented and tested**. Endpoints listed below for AI Assistant, Public Portal, and Migration Agent represent **Phase 6–8 planned contracts**.
 
 ## 1. API Design Principles
 - **Protocol:** RESTful JSON over HTTPS (TLS 1.3), OpenAPI 3.1 auto-generated from NestJS DTOs + Zod validation schemas.

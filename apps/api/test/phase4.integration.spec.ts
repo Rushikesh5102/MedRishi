@@ -114,6 +114,7 @@ describe('Phase 4 Global Medicine Catalog, Ingestion Queue & 4-Category Intellig
     };
 
     const tc = `Analgesic-${suffix}`;
+    const baseInn = `TestPara-${suffix}`;
     packAId = await submitAndApprove({
       sourceName: 'CDSCO',
       sourceRecordId: `REC-A-${suffix}`,
@@ -124,7 +125,7 @@ describe('Phase 4 Global Medicine Catalog, Ingestion Queue & 4-Category Intellig
       releaseCharacteristic: 'IR',
       scheduleClass: 'OTC',
       mrpReference: 30,
-      ingredients: [{ innName: 'Acetaminophen', strengthValue: 0.5, strengthUnit: 'g', therapeuticClass: tc }],
+      ingredients: [{ innName: baseInn, strengthValue: 0.5, strengthUnit: 'g', therapeuticClass: tc }],
     });
 
     packBId = await submitAndApprove({
@@ -137,7 +138,7 @@ describe('Phase 4 Global Medicine Catalog, Ingestion Queue & 4-Category Intellig
       releaseCharacteristic: 'IR',
       scheduleClass: 'OTC',
       mrpReference: 25,
-      ingredients: [{ innName: 'Paracetamol', strengthValue: 500, strengthUnit: 'mg', therapeuticClass: tc }],
+      ingredients: [{ innName: baseInn, strengthValue: 500, strengthUnit: 'mg', therapeuticClass: tc }],
     });
 
     packCId = await submitAndApprove({
@@ -150,7 +151,7 @@ describe('Phase 4 Global Medicine Catalog, Ingestion Queue & 4-Category Intellig
       releaseCharacteristic: 'SR',
       scheduleClass: 'OTC',
       mrpReference: 45,
-      ingredients: [{ innName: 'Paracetamol', strengthValue: 500, strengthUnit: 'mg', therapeuticClass: tc }],
+      ingredients: [{ innName: baseInn, strengthValue: 500, strengthUnit: 'mg', therapeuticClass: tc }],
     });
 
     packDId = await submitAndApprove({
@@ -163,7 +164,7 @@ describe('Phase 4 Global Medicine Catalog, Ingestion Queue & 4-Category Intellig
       releaseCharacteristic: 'IR',
       scheduleClass: 'OTC',
       mrpReference: 35,
-      ingredients: [{ innName: 'Paracetamol', strengthValue: 650, strengthUnit: 'mg', therapeuticClass: tc }],
+      ingredients: [{ innName: baseInn, strengthValue: 650, strengthUnit: 'mg', therapeuticClass: tc }],
     });
 
     packTherId = await submitAndApprove({
