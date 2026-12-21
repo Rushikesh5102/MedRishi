@@ -19,7 +19,10 @@ import {
   Pill,
   Shield,
   ShoppingCart,
+  Sparkles,
+  Stethoscope,
   Sun,
+  TrendingUp,
   Truck,
   UserCheck,
   Users,
@@ -177,6 +180,9 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
     { href: '/app/suppliers', label: 'Suppliers', icon: Truck, perm: 'purchase.view' },
     { href: '/app/customers', label: 'Customers', icon: UserCheck, perm: 'sales.view' },
     { href: '/app/accounting', label: 'GST & Registers', icon: BookOpen, perm: 'reports.view' },
+    { href: '/app/analytics', label: 'Smart Stock & BI', icon: TrendingUp, perm: 'reports.view' },
+    { href: '/app/assistant', label: 'AI Assistant', icon: Sparkles },
+    { href: '/app/conditions', label: 'Disease Reference', icon: Stethoscope },
     { href: '/app/integrations', label: 'Gmail & WhatsApp', icon: Mail, perm: 'settings.manage' },
     { href: '/app/branches', label: 'Branches & Licences', icon: GitBranch },
     { href: '/app/employees', label: 'Employees', icon: Users, perm: 'employees.manage' },
@@ -225,10 +231,8 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
                 Upcoming Modules
               </div>
               <div className="mt-2 space-y-1 px-3 text-xs text-slate-500">
-                <div className="flex justify-between py-0.5"><span>Medicine Intel</span><span>Phase 4</span></div>
-                <div className="flex justify-between py-0.5"><span>OCR & Gmail</span><span>Phase 5</span></div>
-                <div className="flex justify-between py-0.5"><span>AI Assistant</span><span>Phase 6</span></div>
                 <div className="flex justify-between py-0.5"><span>Migration Agent</span><span>Phase 7</span></div>
+                <div className="flex justify-between py-0.5"><span>Public Portal</span><span>Phase 8</span></div>
               </div>
             </div>
           </nav>

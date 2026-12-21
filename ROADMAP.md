@@ -46,11 +46,11 @@
 - Stage 1 Dedicated Branch Invoice-Forwarding Email (`invoices+<hmac>@ingest.medrishi.in`) with allowed distributor sender domain filtering + Stage 2 Gmail OAuth (`gmail.readonly` only) boundary.
 - WhatsApp Business Cloud API integration (`/app/integrations`) with strict DPDP transactional vs marketing consent enforcement and instant `STOP` opt-out webhook.
 
-### Phase 6: AI Pharmacy Assistant & Business Intelligence (Weeks 19–22)
-- Provider-independent LLM Router + Permission-aware RAG (`pgvector`) + Read-only SQL/Analytics Tooling with source citations & confidence badges.
-- Natural-language inventory, financial, and medicine reference queries (read-only; zero silent mutations).
-- Smart Stock & BI (demand forecasting with confidence intervals, reorder suggestions, expiry risk, dead stock, brand/branch profitability).
-- Educational Disease & Medical Reference Index (strictly non-prescriptive).
+### Phase 6: AI Pharmacy Assistant & Business Intelligence — *Completed*
+- Provider-independent LLM Router (`LlmRouterService`) with `DETERMINISTIC_LOCAL` grounded SQL/RAG fallback and optional OpenAI/vLLM synthesis.
+- Permission-aware, read-only Natural-Language Assistant (`/app/assistant`, `tenant.ai_query_logs` with `FORCE ROW LEVEL SECURITY`) with citations, confidence scores, and zero silent mutations.
+- Smart Stock & BI (`/app/analytics`): moving-average demand forecasting with 95% confidence intervals, explicit assumptions, human-approval-only reorder suggestions, 60-day dead-stock detection, product profitability, and multi-branch comparison.
+- Educational Disease & Medical Reference Index (`/app/conditions`, `catalog.medical_condition_references`, `catalog.monographs_and_notices`) with strict non-prescriptive regulatory disclaimers.
 
 ### Phase 7: Universal Windows Migration Agent (Weeks 23–27)
 - Tauri + Python Worker Windows 10/11 desktop app (`INSTALL → DETECT → CONNECT → MIGRATE → VERIFY → START`).

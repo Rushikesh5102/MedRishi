@@ -1,6 +1,6 @@
 # API Documentation & Contract Standards (API_DOCUMENTATION.md)
 
-> **Implementation Status (Phase 5):** `/api/v1/health/*`, `/api/v1/platform/*`, and `/api/v1/app/*` (including `documents/*`, `prescriptions/*`, `integrations/email/*`, `integrations/gmail/*`, and `integrations/whatsapp/*`) are **implemented and tested**. Endpoints listed below for AI Assistant, Public Portal, and Migration Agent represent **Phase 6–8 planned contracts**.
+> **Implementation Status (Phase 6):** `/api/v1/health/*`, `/api/v1/platform/*`, and `/api/v1/app/*` (including `documents/*`, `prescriptions/*`, `integrations/*`, `ai/*`, `branches/:branchId/ai/query`, `branches/:branchId/analytics/bi`, and `conditions/*`) are **implemented and tested**. Endpoints listed below for Public Portal and Migration Agent represent **Phase 7–8 planned contracts**.
 
 ## 1. API Design Principles
 - **Protocol:** RESTful JSON over HTTPS (TLS 1.3), OpenAPI 3.1 auto-generated from NestJS DTOs + Zod validation schemas.
@@ -62,8 +62,10 @@
   - `POST /integrations/gmail/oauth/callback`, `POST /integrations/gmail/sync`, `DELETE /integrations/gmail/disconnect`
   - `GET /integrations/email-forwarding/address`
   - `POST /integrations/whatsapp/send-invoice`, `POST /integrations/whatsapp/webhook` (opt-out `STOP` handler)
-- **AI Assistant:**
-  - `POST /ai/query` — Permission-aware read-only RAG + structured analytics query; returns answer, citations, confidence score, and structured data tables.
+- **AI Assistant, Smart BI & Disease Reference:**
+  - `GET /ai/status`, `GET /ai/history`, `POST /branches/:branchId/ai/query` — Permission-aware read-only RAG + parameterized analytics query; returns answer, citations, confidence score, and structured data.
+  - `GET /branches/:branchId/analytics/bi` — Demand forecasting (with 95% CI & assumptions), 60-day dead stock, product profitability, and branch comparison (`reports.view`).
+  - `GET /conditions`, `GET /conditions/:slug` — Verified educational disease & medical reference search (strictly non-prescriptive).
 - **DPDP Privacy:**
   - `POST /customers/:id/consent`, `GET /customers/:id/data-export`, `POST /customers/:id/erasure-request`
 

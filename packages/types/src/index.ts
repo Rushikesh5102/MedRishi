@@ -306,4 +306,115 @@ export interface PrescriptionSafetyWarning {
   message: string;
 }
 
+// ============================================================================
+// PHASE 6: AI PHARMACY ASSISTANT, SMART STOCK BI & EDUCATIONAL REFERENCE
+// ============================================================================
+
+export type AiProviderMode = 'DETERMINISTIC_LOCAL' | 'OPENAI' | 'ANTHROPIC' | 'GEMINI' | 'LOCAL_VLLM';
+
+export type AiQueryIntent =
+  | 'OUT_OF_STOCK'
+  | 'LOW_STOCK'
+  | 'EXPIRING_STOCK'
+  | 'DEAD_STOCK'
+  | 'BRANCH_STOCK'
+  | 'SALES_SUMMARY'
+  | 'TOP_SELLING'
+  | 'SUPPLIER_PAYABLES'
+  | 'MEDICINE_REFERENCE'
+  | 'DISEASE_REFERENCE'
+  | 'GENERAL_FALLBACK';
+
+export interface AiCitation {
+  sourceType: 'TENANT_INVENTORY' | 'TENANT_SALES' | 'TENANT_PURCHASES' | 'GLOBAL_CATALOG' | 'REGULATORY_MONOGRAPH' | 'DISEASE_REFERENCE';
+  label: string;
+  referenceId?: string;
+  verified: boolean;
+}
+
+export interface AiQueryResponse {
+  queryId: string;
+  intent: AiQueryIntent;
+  providerUsed: AiProviderMode;
+  confidenceScore: number;
+  answer: string;
+  citations: AiCitation[];
+  structuredData: Record<string, unknown> | Array<Record<string, unknown>> | null;
+  safetyDisclaimer?: string;
+  createdAt: string;
+}
+
+export interface DemandForecastItem {
+  tenantMedicineId: string;
+  brandName: string;
+  genericComposition: string;
+  currentAvailableUnits: number;
+  avgDailySalesUnits: number;
+  lookbackDays: number;
+  forecastHorizonDays: number;
+  predictedDemandUnits: number;
+  confidenceIntervalLow: number;
+  confidenceIntervalHigh: number;
+  confidenceScore: number;
+  suggestedReorderUnits: number;
+  daysOfCoverRemaining: number | null;
+  assumptions: string;
+  requiresHumanApproval: true;
+}
+
+export interface DeadStockItem {
+  tenantMedicineId: string;
+  brandName: string;
+  genericComposition: string;
+  availableUnits: number;
+  stockValueAtCost: number;
+  daysSinceLastSale: number | null;
+  nearestExpiryDate: string | null;
+}
+
+export interface ProfitabilitySummaryItem {
+  tenantMedicineId: string;
+  brandName: string;
+  unitsSold: number;
+  revenue: number;
+  estimatedCost: number;
+  grossProfit: number;
+  grossMarginPct: number;
+}
+
+export interface SmartBiDashboardResponse {
+  branchId: string;
+  generatedAt: string;
+  lookbackDays: number;
+  forecastHorizonDays: number;
+  forecasts: DemandForecastItem[];
+  deadStock: DeadStockItem[];
+  topProfitableProducts: ProfitabilitySummaryItem[];
+  branchComparison: Array<{
+    branchId: string;
+    branchName: string;
+    revenue30d: number;
+    stockValuationAtCost: number;
+    expiringWithin60DaysCount: number;
+  }>;
+  assumptionsSummary: string;
+}
+
+export interface MedicalConditionReferenceDto {
+  id: string;
+  slug: string;
+  name: string;
+  icd10Code: string | null;
+  category: string;
+  summary: string;
+  types: string[];
+  medicineCategories: string[];
+  guidelinesSummary: string;
+  safetyWarnings: string[];
+  clinicalResources: Array<{ title: string; url: string }>;
+  isVerified: boolean;
+  sourceReference: string;
+  nonPrescriptiveNotice: string;
+}
+
 

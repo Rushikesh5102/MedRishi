@@ -476,3 +476,52 @@ export type UpdateEmailForwardingInput = z.infer<typeof updateEmailForwardingSch
 export type InboundEmailWebhookInput = z.infer<typeof inboundEmailWebhookSchema>;
 export type SendWhatsAppMessageInput = z.infer<typeof sendWhatsAppMessageSchema>;
 export type WhatsAppInboundWebhookInput = z.infer<typeof whatsAppInboundWebhookSchema>;
+
+// ============================================================================
+// PHASE 6: AI PHARMACY ASSISTANT, SMART STOCK BI & EDUCATIONAL REFERENCE
+// ============================================================================
+
+export const aiQuerySchema = z.object({
+  query: z.string().trim().min(2).max(1000),
+  branchId: z.string().uuid().optional(),
+});
+
+export const forecastQuerySchema = z.object({
+  lookbackDays: z.coerce.number().int().min(7).max(365).default(30),
+  horizonDays: z.coerce.number().int().min(7).max(90).default(14),
+});
+
+export const upsertMedicalConditionSchema = z.object({
+  slug: z.string().trim().min(2).max(120).regex(/^[a-z0-9-]+$/),
+  name: z.string().trim().min(2).max(160),
+  icd10Code: z.string().trim().max(16).optional(),
+  category: z.string().trim().min(2).max(80),
+  summary: z.string().trim().min(10).max(4000),
+  types: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
+  medicineCategories: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
+  guidelinesSummary: z.string().trim().min(10).max(4000),
+  safetyWarnings: z.array(z.string().trim().min(2).max(300)).max(20).default([]),
+  clinicalResources: z
+    .array(
+      z.object({
+        title: z.string().trim().min(2).max(160),
+        url: z.string().trim().url().max(500),
+      }),
+    )
+    .max(10)
+    .default([]),
+  sourceReference: z.string().trim().min(2).max(200),
+});
+
+export const upsertMonographSchema = z.object({
+  entityType: z.enum(['INGREDIENT', 'REGULATORY_NOTICE', 'FAQ']),
+  title: z.string().trim().min(3).max(200),
+  content: z.string().trim().min(10).max(8000),
+  sourceName: z.string().trim().min(2).max(80),
+  sourceUrl: z.string().trim().url().max(500).optional(),
+});
+
+export type AiQueryInput = z.infer<typeof aiQuerySchema>;
+export type ForecastQueryInput = z.infer<typeof forecastQuerySchema>;
+export type UpsertMedicalConditionInput = z.infer<typeof upsertMedicalConditionSchema>;
+export type UpsertMonographInput = z.infer<typeof upsertMonographSchema>;

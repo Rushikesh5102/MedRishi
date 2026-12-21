@@ -20,6 +20,12 @@ const envSchema = z.object({
   AUTH_LOCKOUT_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
   RATE_LIMIT_TTL_SECONDS: z.coerce.number().int().positive().default(60),
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(120),
+  AI_PROVIDER: z.enum(['DETERMINISTIC_LOCAL', 'OPENAI', 'ANTHROPIC', 'GEMINI', 'LOCAL_VLLM']).default('DETERMINISTIC_LOCAL'),
+  AI_MODEL: z.string().trim().optional(),
+  AI_BASE_URL: z.string().trim().optional(),
+  OPENAI_API_KEY: z.string().trim().optional(),
+  ANTHROPIC_API_KEY: z.string().trim().optional(),
+  GEMINI_API_KEY: z.string().trim().optional(),
 });
 
 export type AppEnvConfig = z.infer<typeof envSchema>;

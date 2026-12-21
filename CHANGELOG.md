@@ -2,6 +2,13 @@
 
 All notable changes to MedRishi architecture, documentation, schemas, and software will be documented in this file.
 
+## [0.6.0] - 2026-12-21 (Phase 6 — AI Pharmacy Assistant, Smart Stock BI & Educational Disease Reference)
+### Added
+- **Database (`@medrishi/db`):** Prisma migration `20261221094725_phase6_ai_assistant_bi_reference` adding `catalog.medical_condition_references`, `catalog.monographs_and_notices` (platform-curated RLS), and `tenant.ai_query_logs` (`FORCE ROW LEVEL SECURITY`), plus seeded Indian educational clinical references and CDSCO/NPPA/PCI regulatory monographs.
+- **Backend (`@medrishi/api`):** Added `AiModule` (`LlmRouterService`, `AiAssistantService`, `SmartBiService`, `DiseaseReferenceService`, `AiController`) supporting permission-aware read-only NL queries, grounded citations, `DETERMINISTIC_LOCAL` fallback, 95% CI demand forecasting, 60-day dead stock, profitability, branch comparisons, and non-prescriptive condition search.
+- **Frontend (`@medrishi/web`):** Added `/app/assistant`, `/app/analytics`, and `/app/conditions` pages (`30` Next.js routes).
+- **Tests:** Added `apps/api/test/phase6.integration.spec.ts` (`3/3` passed; total `22/22` integration tests and `9/9` unit tests passing).
+
 ## [0.5.0] - 2026-12-19 (Phase 5 — Document Intelligence, OCR & Email/Messaging Automation)
 ### Added
 - **OCR Sidecar (`services/ocr-service`):** FastAPI service with CSV/XLSX/PDF extraction and optional PaddleOCR support.

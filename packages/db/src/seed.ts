@@ -213,6 +213,199 @@ async function main() {
       }
       console.log('Verified Chart of Accounts for existing organizations.');
     }
+
+    // Seed verified educational Medical Condition References & Regulatory Monographs
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.current_catalog_curation', 'PLATFORM', true)`;
+
+      const conditions = [
+        {
+          slug: 'type-2-diabetes-mellitus',
+          name: 'Type 2 Diabetes Mellitus',
+          icd10Code: 'E11',
+          category: 'Endocrinology',
+          summary:
+            'A chronic metabolic condition characterized by insulin resistance and elevated blood glucose levels. Management involves medical nutrition therapy, physical activity, glycemic monitoring, and physician-prescribed pharmacotherapy.',
+          typesJson: ['Insulin-resistant Type 2 Diabetes', 'Prediabetes (Impaired Fasting Glucose / IGT)', 'Maturity-Onset Diabetes of the Young (MODY)'],
+          medicineCategoriesJson: [
+            'Biguanides (e.g., Metformin — commonly prescribed first-line class)',
+            'Sulfonylureas (e.g., Glimepiride, Gliclazide)',
+            'DPP-4 Inhibitors (e.g., Sitagliptin, Vildagliptin, Teneligliptin)',
+            'SGLT2 Inhibitors (e.g., Dapagliflozin, Empagliflozin)',
+            'Insulin Analogs (when prescribed by a physician)',
+          ],
+          guidelinesSummary:
+            'ICMR Guidelines for Management of Type 2 Diabetes & RSSDI Clinical Practice Recommendations emphasize HbA1c targets individualized by age/comorbidities, renal function monitoring (eGFR) prior to Metformin/SGLT2i dispensing, and structured patient counselling on hypoglycemia signs.',
+          safetyWarningsJson: [
+            'Educational reference only: Do not initiate or alter antidiabetic therapy without a registered medical practitioner prescription.',
+            'Monitor for lactic acidosis risk with Biguanides in severe renal impairment (eGFR < 30 mL/min).',
+            'Counsel patients on hypoglycemia symptoms when dispensing Sulfonylureas or Insulin.',
+          ],
+          clinicalResourcesJson: [
+            { title: 'ICMR Diabetes Guidelines', url: 'https://main.icmr.nic.in' },
+            { title: 'NLEM 2022 Essential Medicines', url: 'https://cdsco.gov.in' },
+          ],
+          sourceReference: 'ICMR / RSSDI Clinical Practice Guidelines (India)',
+        },
+        {
+          slug: 'essential-hypertension',
+          name: 'Essential (Primary) Hypertension',
+          icd10Code: 'I10',
+          category: 'Cardiology',
+          summary:
+            'Persistently elevated systemic arterial blood pressure (>= 140/90 mmHg on repeated clinical measurements) without an identifiable secondary cause.',
+          typesJson: ['Stage 1 Hypertension', 'Stage 2 Hypertension', 'Isolated Systolic Hypertension'],
+          medicineCategoriesJson: [
+            'Angiotensin Receptor Blockers (ARBs, e.g., Telmisartan, Losartan)',
+            'Calcium Channel Blockers (CCBs, e.g., Amlodipine, Cilnidipine)',
+            'ACE Inhibitors (e.g., Ramipril, Enalapril)',
+            'Thiazide-like Diuretics (e.g., Chlorthalidone, Hydrochlorothiazide)',
+            'Beta-Blockers (e.g., Metoprolol, Bisoprolol — for specific indications)',
+          ],
+          guidelinesSummary:
+            'Indian Guidelines on Hypertension (IGH-IV) & Standard Treatment Workflows recommend lifestyle sodium reduction alongside single or fixed-dose combination antihypertensives prescribed by a physician.',
+          safetyWarningsJson: [
+            'Educational reference only: Antihypertensive medicines are Schedule H prescription drugs in India.',
+            'ACE Inhibitors and ARBs are contraindicated during pregnancy.',
+            'Do not abruptly discontinue Beta-Blockers due to rebound hypertension/angina risk.',
+          ],
+          clinicalResourcesJson: [
+            { title: 'ICMR Standard Treatment Workflows', url: 'https://stw.icmr.org.in' },
+          ],
+          sourceReference: 'ICMR Standard Treatment Workflow / IGH-IV',
+        },
+        {
+          slug: 'acute-gastroenteritis',
+          name: 'Acute Gastroenteritis & Dehydration',
+          icd10Code: 'A09',
+          category: 'Gastroenterology',
+          summary:
+            'Acute inflammation of the gastrointestinal tract presenting with loose stools, nausea, vomiting, or abdominal cramps, most commonly viral or bacterial.',
+          typesJson: ['Acute Watery Diarrhea', 'Invasive / Dysenteric Diarrhea', 'Viral Gastroenteritis'],
+          medicineCategoriesJson: [
+            'WHO Reduced-Osmolarity Oral Rehydration Salts (ORS)',
+            'Zinc Supplementation (pediatric supportive care)',
+            'Antimicrobials / Antiprotozoals (strictly when prescribed after clinical evaluation)',
+          ],
+          guidelinesSummary:
+            'Primary management focuses on prompt oral rehydration therapy (ORS) and zinc in pediatric cases. Routine empiric antibiotics are discouraged for uncomplicated watery diarrhea.',
+          safetyWarningsJson: [
+            'Seek immediate medical care for bloody stools, high fever, persistent vomiting, or signs of severe dehydration.',
+            'Antimotility agents (e.g., Loperamide) should not be used in children or dysentery without medical advice.',
+          ],
+          clinicalResourcesJson: [
+            { title: 'WHO / IAP Diarrhea Management Reference', url: 'https://www.who.int' },
+          ],
+          sourceReference: 'WHO / Ministry of Health & Family Welfare STG',
+        },
+        {
+          slug: 'bronchial-asthma',
+          name: 'Bronchial Asthma',
+          icd10Code: 'J45',
+          category: 'Pulmonology',
+          summary:
+            'A chronic inflammatory airway disorder causing reversible bronchospasm, wheezing, breathlessness, chest tightness, and cough.',
+          typesJson: ['Intermittent Asthma', 'Persistent Asthma', 'Exercise-Induced Bronchospasm'],
+          medicineCategoriesJson: [
+            'Inhaled Corticosteroids (ICS, e.g., Budesonide, Fluticasone)',
+            'Short-Acting Beta2-Agonists (SABA relievers, e.g., Salbutamol)',
+            'ICS-Formoterol Combination Inhalers (MART / controller therapy)',
+            'Leukotriene Receptor Antagonists (e.g., Montelukast)',
+          ],
+          guidelinesSummary:
+            'GINA & Indian Chest Society guidelines emphasize inhaled corticosteroid-based controller therapy over SABA-only reliance, plus spacer technique counseling.',
+          safetyWarningsJson: [
+            'Pharmacists should verify MDI/DPI inhaler technique and spacer compatibility during dispensing.',
+            'Acute severe breathlessness or cyanosis requires emergency medical evaluation.',
+          ],
+          clinicalResourcesJson: [
+            { title: 'ICMR Respiratory STW', url: 'https://stw.icmr.org.in' },
+          ],
+          sourceReference: 'Indian Chest Society / GINA Reference Summary',
+        },
+      ];
+
+      for (const c of conditions) {
+        await tx.medicalConditionReference.upsert({
+          where: { slug: c.slug },
+          update: {
+            name: c.name,
+            icd10Code: c.icd10Code,
+            category: c.category,
+            summary: c.summary,
+            typesJson: c.typesJson,
+            medicineCategoriesJson: c.medicineCategoriesJson,
+            guidelinesSummary: c.guidelinesSummary,
+            safetyWarningsJson: c.safetyWarningsJson,
+            clinicalResourcesJson: c.clinicalResourcesJson,
+            isVerified: true,
+            sourceReference: c.sourceReference,
+          },
+          create: {
+            id: generateUuidV7(),
+            slug: c.slug,
+            name: c.name,
+            icd10Code: c.icd10Code,
+            category: c.category,
+            summary: c.summary,
+            typesJson: c.typesJson,
+            medicineCategoriesJson: c.medicineCategoriesJson,
+            guidelinesSummary: c.guidelinesSummary,
+            safetyWarningsJson: c.safetyWarningsJson,
+            clinicalResourcesJson: c.clinicalResourcesJson,
+            isVerified: true,
+            sourceReference: c.sourceReference,
+          },
+        });
+      }
+
+      const monographs = [
+        {
+          entityType: 'REGULATORY_NOTICE',
+          title: 'CDSCO Schedule H1 Dispensing & Register Compliance',
+          content:
+            'Under Drugs Rules 1945 (Rule 65), Schedule H1 medicines (including 3rd/4th generation antibiotics, anti-TB drugs, and certain habit-forming medicines) require a valid registered medical practitioner prescription, red Rx box warning, and mandatory entry in a separate Schedule H1 register retained for 3 years.',
+          sourceName: 'CDSCO / Drugs Rules 1945',
+          sourceUrl: 'https://cdsco.gov.in',
+        },
+        {
+          entityType: 'REGULATORY_NOTICE',
+          title: 'NPPA DPCO 2013 Ceiling Price & MRP Cap Enforcement',
+          content:
+            'Scheduled formulations under NLEM 2022 are governed by NPPA ceiling prices under DPCO 2013. Retail billing must never exceed printed MRP or notified NPPA ceiling price plus applicable GST.',
+          sourceName: 'NPPA / DPCO 2013',
+          sourceUrl: 'https://www.nppaindia.nic.in',
+        },
+        {
+          entityType: 'REGULATORY_NOTICE',
+          title: 'Pharmacy Practice Regulations 2015 Reg. 4.3 Non-Substitution',
+          content:
+            'A registered pharmacist must dispense the exact prescribed brand/formulation unless authorized by the prescriber or applicable statutory provisions. Therapeutic alternatives shown in intelligence tools are informational only and never authorize silent substitution.',
+          sourceName: 'PCI Pharmacy Practice Regulations 2015',
+          sourceUrl: 'https://www.pci.nic.in',
+        },
+      ];
+
+      for (const m of monographs) {
+        await tx.catalogMonograph.upsert({
+          where: { entityType_title: { entityType: m.entityType, title: m.title } },
+          update: {
+            content: m.content,
+            sourceName: m.sourceName,
+            sourceUrl: m.sourceUrl,
+          },
+          create: {
+            id: generateUuidV7(),
+            entityType: m.entityType,
+            title: m.title,
+            content: m.content,
+            sourceName: m.sourceName,
+            sourceUrl: m.sourceUrl,
+          },
+        });
+      }
+      console.log(`Seeded ${conditions.length} verified medical condition references and ${monographs.length} regulatory monographs.`);
+    });
   } finally {
     await prisma.$disconnect();
   }

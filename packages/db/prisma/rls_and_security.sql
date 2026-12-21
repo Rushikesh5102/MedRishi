@@ -107,7 +107,8 @@ DECLARE
     'document_ingestion_jobs',
     'prescriptions',
     'email_integration_configs',
-    'whatsapp_message_logs'
+    'whatsapp_message_logs',
+    'ai_query_logs'
   ];
 BEGIN
   FOREACH tbl IN ARRAY tenant_tables LOOP
@@ -137,7 +138,9 @@ DECLARE
     'medicine_products',
     'medicine_packs',
     'source_provenance',
-    'ingestion_candidates'
+    'ingestion_candidates',
+    'medical_condition_references',
+    'monographs_and_notices'
   ];
 BEGIN
   FOREACH ctbl IN ARRAY catalog_tables LOOP

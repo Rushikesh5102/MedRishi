@@ -1,7 +1,7 @@
 # Project Status (PROJECT_STATUS.md)
 
-**Last Updated:** 2026-12-19  
-**Current Phase:** Phase 5 — Document Intelligence, OCR & Email/Messaging Automation (**COMPLETE** — Ready for Phase 6 Authorization)
+**Last Updated:** 2026-12-21  
+**Current Phase:** Phase 6 — AI Pharmacy Assistant & Business Intelligence (**COMPLETE** — Ready for Phase 7 Authorization)
 
 ---
 
@@ -15,7 +15,7 @@
 | **Phase 3** | Core Pharmacy Operations & Offline POS | **COMPLETE** | Tenant Medicine Master, Batch FEFO allocation, append-only `stock_movements` ledger, inter-branch transfers, Suppliers & GRN, DPDP-aware Customers, Indian GST HSN POS + Sales Returns, IndexedDB Offline POS Outbox + Sync Reconciliation, Schedule H1/X/NDPS registers, Trial Balance & GSTR-1/3B summary. |
 | **Phase 4** | Global Medicine DB & Intelligence Engine | **COMPLETE** | Canonical `catalog` schema with PostgreSQL RLS write-isolation, SHA-256 `composition_signature_hash` normalizer, Curator Approval Queue (`/platform/catalog`), honest DrugSetu/MIMS provider boundary, 4-Category Medicine Intelligence Search (`/app/intelligence`), Side-by-Side Comparison, and 1-click Tenant Master Import. |
 | **Phase 5** | Document Intelligence, OCR & Gmail/WhatsApp | **COMPLETE** | Python FastAPI OCR sidecar (`services/ocr-service`), Document Ingestion & Pending GRN Drafts with SHA-256 duplicate blocking & human approval (`/app/documents`), Prescription Capture & Registered Pharmacist Verification with allergy/duplicate-ingredient/illegible safety flags (`/app/prescriptions`), Stage 1 Dedicated Invoice-Forwarding Email + Stage 2 Gmail OAuth (`gmail.readonly`) boundary, and DPDP consent-gated WhatsApp Cloud API + `STOP` opt-out (`/app/integrations`). |
-| **Phase 6** | AI Pharmacy Assistant & Forecasting | NOT IMPLEMENTED | Next scheduled phase (Permission-aware RAG, natural-language inventory/sales analytics, demand forecasting). |
+| **Phase 6** | AI Pharmacy Assistant & Forecasting | **COMPLETE** | Provider-independent `LlmRouterService` (`DETERMINISTIC_LOCAL` fallback + optional OpenAI/vLLM), Permission-aware NL Assistant (`AiAssistantService`, `ai_query_logs` with `FORCE ROW LEVEL SECURITY`), Smart Stock & BI (`SmartBiService` demand forecasts with 95% CI & assumptions, 60-day dead stock, product profitability, branch comparison), and Educational Disease Reference (`catalog.medical_condition_references` + `catalog.monographs_and_notices`). |
 | **Phase 7** | Universal Windows Migration Agent | NOT IMPLEMENTED | Depends on Phases 3–4. |
 | **Phase 8** | Public Portal & SEO | NOT IMPLEMENTED | Depends on Phase 4. |
 | **Phase 9** | Hardening, Security Audit & Launch Prep | NOT IMPLEMENTED | Depends on Phases 2–8. |

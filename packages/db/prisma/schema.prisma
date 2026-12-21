@@ -346,6 +346,7 @@ model Organization {
   prescriptions            Prescription[]
   emailIntegrationConfigs  EmailIntegrationConfig[]
   whatsAppMessageLogs      WhatsAppMessageLog[]
+  aiQueryLogs              AiQueryLog[]
 
   @@index([status])
   @@map("organizations")
@@ -1197,6 +1198,26 @@ model WhatsAppMessageLog {
   @@schema("tenant")
 }
 
+model AiQueryLog {
+  id              String   @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  branchId        String?  @map("branch_id") @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  queryText       String   @map("query_text") @db.Text
+  intent          String   @db.VarChar(60)
+  providerUsed    String   @map("provider_used") @db.VarChar(40)
+  answerText      String   @map("answer_text") @db.Text
+  citationsJson   Json     @default("[]") @map("citations_json")
+  confidenceScore Decimal  @default(0.95) @map("confidence_score") @db.Decimal(4, 3)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("ai_query_logs")
+  @@schema("tenant")
+}
+
 // ============================================================================
 // AUDIT SCHEMA — Append-Only Immutable Audit Trail
 // ============================================================================
@@ -1443,5 +1464,44 @@ model IngestionCandidate {
   @@unique([sourceName, sourceRecordId])
   @@index([status, createdAt(sort: Desc)])
   @@map("ingestion_candidates")
+  @@schema("catalog")
+}
+
+model MedicalConditionReference {
+  id                     String   @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  slug                   String   @unique @db.VarChar(120)
+  name                   String   @db.VarChar(160)
+  icd10Code              String?  @map("icd10_code") @db.VarChar(16)
+  category               String   @db.VarChar(80)
+  summary                String   @db.Text
+  typesJson              Json     @default("[]") @map("types_json")
+  medicineCategoriesJson Json     @default("[]") @map("medicine_categories_json")
+  guidelinesSummary      String   @map("guidelines_summary") @db.Text
+  safetyWarningsJson     Json     @default("[]") @map("safety_warnings_json")
+  clinicalResourcesJson  Json     @default("[]") @map("clinical_resources_json")
+  isVerified             Boolean  @default(true) @map("is_verified")
+  sourceReference        String   @map("source_reference") @db.VarChar(200)
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([category])
+  @@map("medical_condition_references")
+  @@schema("catalog")
+}
+
+model CatalogMonograph {
+  id          String   @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  entityType  String   @map("entity_type") @db.VarChar(40)
+  title       String   @db.VarChar(200)
+  content     String   @db.Text
+  sourceName  String   @map("source_name") @db.VarChar(80)
+  sourceUrl   String?  @map("source_url") @db.VarChar(500)
+  publishedAt DateTime @default(now()) @map("published_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([entityType, title])
+  @@index([entityType])
+  @@map("monographs_and_notices")
   @@schema("catalog")
 }
