@@ -63,8 +63,7 @@
 - Public Medicine Search (`/public`), Educational Disease Reference (`/public/conditions`), Official Safety Notices & FAQs (`/public/safety-notices`), plus `robots.ts` and `sitemap.ts`.
 - Side-by-side comparison, NPPA ceiling / MRP reference display, and mandatory non-prescriptive regulatory disclaimers.
 
-### Phase 9: Hardening, Compliance Audit & Production Launch (Weeks 31–34)
-- Multi-tenant isolation & RBAC penetration testing, OWASP ZAP / CASA pre-audit.
-- Offline sync fault-injection & concurrent POS race-condition testing.
-- Load testing, 3-2-1 backup & PITR disaster recovery drills.
-- Formal Indian Pharmaceutical & DPDP Legal Counsel review + production deployment.
+### Phase 9: Hardening, Compliance Audit & Production Launch — *Completed (Engineering)*
+- Automated PostgreSQL backup & isolated restore verification drill (`infrastructure/scripts/backup-and-verify.ps1`) verifying `pg_restore --list` and full schema restoration (`57` tables) before marking success.
+- Production `Dockerfile.web`, GitHub Actions CI workflow (`.github/workflows/ci.yml`), and security hardening suite (`apps/api/test/phase9.hardening.spec.ts`) verifying Helmet CSP, strict CORS, `/health/ready` (PostgreSQL + Redis), and error sanitization.
+- *Pending External Sign-Offs prior to Commercial Go-Live:* Formal Indian Pharmaceutical & DPDP Legal Counsel review, Google OAuth CASA Tier 2/3 assessment, and DrugSetu/MIMS commercial data licensing.

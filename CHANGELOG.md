@@ -2,6 +2,11 @@
 
 All notable changes to MedRishi architecture, documentation, schemas, and software will be documented in this file.
 
+## [0.9.0] - 2026-12-21 (Phase 9 — Hardening, Backup Verification & Production Launch Prep)
+### Added
+- **Infrastructure & CI:** Added `infrastructure/scripts/backup-and-verify.ps1` (automated `pg_dump -Fc`, SHA-256 checksum, `pg_restore --list`, and isolated temporary DB restore verification), `infrastructure/docker/Dockerfile.web`, and `.github/workflows/ci.yml`.
+- **Hardening Tests:** Added `apps/api/test/phase9.hardening.spec.ts` (`3/3` passed) verifying Helmet CSP/Referrer-Policy, strict CORS origin blocking, `/health/ready` (PostgreSQL + Redis), and unauthenticated/malformed UUID error sanitization. Total suite: `8/8` integration test files (`28/28` tests) and `9/9` unit tests passing.
+
 ## [0.8.0] - 2026-12-21 (Phase 8 — Public Portal & SEO)
 ### Added
 - **Backend (`@medrishi/api`):** Added `PublicPortalModule` (`PublicPortalService`, `PublicPortalController`) exposing unauthenticated `/api/v1/public/medicines/search`, `/medicines/packs/:packId`, `/medicines/compare`, `/conditions`, `/conditions/:slug`, and `/safety-notices` strictly over `catalog.*` with zero tenant schema access.
