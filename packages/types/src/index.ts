@@ -417,4 +417,76 @@ export interface MedicalConditionReferenceDto {
   nonPrescriptiveNotice: string;
 }
 
+// ============================================================================
+// PHASE 7: UNIVERSAL WINDOWS MIGRATION AGENT & RECONCILIATION
+// ============================================================================
+
+export type LegacyErpType =
+  | 'MARG_ERP'
+  | 'SWIL_RETAILGRAPH'
+  | 'MEDISOFT'
+  | 'GENERIC_SQL'
+  | 'CSV_EXCEL'
+  | 'VENDOR_EXPORT';
+
+export type MigrationExtractionMethod =
+  | 'DIRECT_DB_READONLY'
+  | 'DESKTOP_RPA_UIA'
+  | 'SCREEN_OCR'
+  | 'DOCUMENT_EXTRACT'
+  | 'VENDOR_ASSISTED';
+
+export type MigrationRecoveryClass =
+  | 'FULLY_RECOVERED'
+  | 'PARTIALLY_RECOVERED'
+  | 'RECONSTRUCTED'
+  | 'REQUIRES_REVIEW'
+  | 'UNAVAILABLE';
+
+export type MigrationSessionStatus =
+  | 'PAIRED'
+  | 'STAGING'
+  | 'PREVIEW_READY'
+  | 'COMMITTED'
+  | 'ROLLED_BACK'
+  | 'FAILED';
+
+export type MigrationEntityType = 'MEDICINES' | 'BATCHES' | 'SUPPLIERS' | 'CUSTOMERS';
+
+export interface MigrationDomainStatus {
+  domain: string;
+  classification: MigrationRecoveryClass;
+  sourceCount: number;
+  stagedCount: number;
+  importedCount: number;
+  notes?: string;
+}
+
+export interface MigrationReconciliationReport {
+  sessionId: string;
+  sourceSoftware: LegacyErpType;
+  extractionMethod: MigrationExtractionMethod;
+  status: MigrationSessionStatus;
+  agentHostname: string | null;
+  lastCheckpointChunkSeq: number;
+  domains: MigrationDomainStatus[];
+  totals: {
+    sourceMedicines: number;
+    stagedMedicines: number;
+    importedMedicines: number;
+    sourceBatches: number;
+    stagedBatches: number;
+    importedBatches: number;
+    sourceSuppliers: number;
+    stagedSuppliers: number;
+    importedSuppliers: number;
+    sourceCustomers: number;
+    stagedCustomers: number;
+    importedCustomers: number;
+  };
+  committedAt: string | null;
+  rolledBackAt: string | null;
+  createdAt: string;
+}
+
 

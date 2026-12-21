@@ -8,6 +8,7 @@ import {
   Building2,
   ClipboardCheck,
   CreditCard,
+  DatabaseBackup,
   FileScan,
   FileText,
   GitBranch,
@@ -184,6 +185,7 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
     { href: '/app/assistant', label: 'AI Assistant', icon: Sparkles },
     { href: '/app/conditions', label: 'Disease Reference', icon: Stethoscope },
     { href: '/app/integrations', label: 'Gmail & WhatsApp', icon: Mail, perm: 'settings.manage' },
+    { href: '/app/migration', label: 'Data Migration Centre', icon: DatabaseBackup, perm: 'settings.manage' },
     { href: '/app/branches', label: 'Branches & Licences', icon: GitBranch },
     { href: '/app/employees', label: 'Employees', icon: Users, perm: 'employees.manage' },
     { href: '/app/roles', label: 'Roles & Permissions', icon: Shield, perm: 'roles.manage' },
@@ -231,8 +233,8 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
                 Upcoming Modules
               </div>
               <div className="mt-2 space-y-1 px-3 text-xs text-slate-500">
-                <div className="flex justify-between py-0.5"><span>Migration Agent</span><span>Phase 7</span></div>
                 <div className="flex justify-between py-0.5"><span>Public Portal</span><span>Phase 8</span></div>
+                <div className="flex justify-between py-0.5"><span>Hardening</span><span>Phase 9</span></div>
               </div>
             </div>
           </nav>

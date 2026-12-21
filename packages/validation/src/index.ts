@@ -525,3 +525,109 @@ export type AiQueryInput = z.infer<typeof aiQuerySchema>;
 export type ForecastQueryInput = z.infer<typeof forecastQuerySchema>;
 export type UpsertMedicalConditionInput = z.infer<typeof upsertMedicalConditionSchema>;
 export type UpsertMonographInput = z.infer<typeof upsertMonographSchema>;
+
+// ============================================================================
+// PHASE 7: UNIVERSAL WINDOWS MIGRATION AGENT & RECONCILIATION
+// ============================================================================
+
+export const legacyErpTypeSchema = z.enum([
+  'MARG_ERP',
+  'SWIL_RETAILGRAPH',
+  'MEDISOFT',
+  'GENERIC_SQL',
+  'CSV_EXCEL',
+  'VENDOR_EXPORT',
+]);
+
+export const migrationExtractionMethodSchema = z.enum([
+  'DIRECT_DB_READONLY',
+  'DESKTOP_RPA_UIA',
+  'SCREEN_OCR',
+  'DOCUMENT_EXTRACT',
+  'VENDOR_ASSISTED',
+]);
+
+export const migrationRecoveryClassSchema = z.enum([
+  'FULLY_RECOVERED',
+  'PARTIALLY_RECOVERED',
+  'RECONSTRUCTED',
+  'REQUIRES_REVIEW',
+  'UNAVAILABLE',
+]);
+
+export const createMigrationPairingSchema = z.object({
+  sourceSoftware: legacyErpTypeSchema.default('MARG_ERP'),
+  extractionMethod: migrationExtractionMethodSchema.default('DIRECT_DB_READONLY'),
+});
+
+export const pairMigrationAgentSchema = z.object({
+  pairingCode: z.string().trim().min(6).max(32),
+  agentHostname: z.string().trim().min(1).max(120),
+  sourceSoftware: legacyErpTypeSchema.optional(),
+  extractionMethod: migrationExtractionMethodSchema.optional(),
+});
+
+export const migrationMedicineRowSchema = z.object({
+  localSku: z.string().trim().min(1).max(40),
+  brandName: z.string().trim().min(1).max(160),
+  genericComposition: z.string().trim().max(300).default('Unverified Composition'),
+  manufacturerName: z.string().trim().max(160).optional(),
+  hsnCode: z.string().trim().max(12).default('3004'),
+  gstRate: z.coerce.number().min(0).max(28).default(12),
+  scheduleClass: z.enum(['OTC', 'H', 'H1', 'X', 'G', 'NDPS', 'C_C1']).default('OTC'),
+});
+
+export const migrationBatchRowSchema = z.object({
+  localSku: z.string().trim().min(1).max(40),
+  batchNumber: z.string().trim().min(1).max(60).toUpperCase(),
+  expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  qtyUnits: z.coerce.number().int().min(0).max(10_000_000),
+  purchaseRate: z.coerce.number().nonnegative().max(1_000_000),
+  mrp: z.coerce.number().positive().max(1_000_000),
+});
+
+export const migrationSupplierRowSchema = z.object({
+  name: z.string().trim().min(1).max(160),
+  gstin: z.string().trim().max(15).optional(),
+  phone: z.string().trim().max(20).optional(),
+  stateCode: z.string().trim().regex(/^[0-9]{2}$/).default('27'),
+  outstandingBalance: z.coerce.number().nonnegative().default(0),
+});
+
+export const migrationCustomerRowSchema = z.object({
+  fullName: z.string().trim().min(1).max(120),
+  phone: z.string().trim().regex(/^[6-9][0-9]{9}$/),
+  address: z.string().trim().max(300).optional(),
+});
+
+export const uploadMigrationChunkSchema = z.object({
+  chunkSeq: z.coerce.number().int().min(1).max(100_000),
+  idempotencyKey: z.string().uuid(),
+  entityType: z.enum(['MEDICINES', 'BATCHES', 'SUPPLIERS', 'CUSTOMERS']),
+  sha256Hash: z.string().trim().length(64).optional(),
+  rows: z.array(z.record(z.unknown())).min(1).max(1000),
+});
+
+export const finalizeMigrationPreviewSchema = z.object({
+  sourceCounts: z.object({
+    medicines: z.coerce.number().int().nonnegative().default(0),
+    batches: z.coerce.number().int().nonnegative().default(0),
+    suppliers: z.coerce.number().int().nonnegative().default(0),
+    customers: z.coerce.number().int().nonnegative().default(0),
+  }),
+  domains: z
+    .array(
+      z.object({
+        domain: z.string().trim().min(2).max(80),
+        classification: migrationRecoveryClassSchema,
+        notes: z.string().trim().max(300).optional(),
+      }),
+    )
+    .max(20)
+    .default([]),
+});
+
+export type CreateMigrationPairingInput = z.infer<typeof createMigrationPairingSchema>;
+export type PairMigrationAgentInput = z.infer<typeof pairMigrationAgentSchema>;
+export type UploadMigrationChunkInput = z.infer<typeof uploadMigrationChunkSchema>;
+export type FinalizeMigrationPreviewInput = z.infer<typeof finalizeMigrationPreviewSchema>;

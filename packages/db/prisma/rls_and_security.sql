@@ -108,7 +108,10 @@ DECLARE
     'prescriptions',
     'email_integration_configs',
     'whatsapp_message_logs',
-    'ai_query_logs'
+    'ai_query_logs',
+    'migration_sessions',
+    'migration_staging_chunks',
+    'migration_imported_records'
   ];
 BEGIN
   FOREACH tbl IN ARRAY tenant_tables LOOP
@@ -371,8 +374,46 @@ AS $$
   RETURNING id, status, updated_at;
 $$;
 
+CREATE OR REPLACE FUNCTION tenant.migration_lookup_by_pairing_hash(p_pairing_hash text)
+RETURNS TABLE (
+  id uuid,
+  organization_id uuid,
+  branch_id uuid,
+  pairing_expires_at timestamptz,
+  agent_token_hash varchar,
+  status varchar
+)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = tenant, public
+AS $$
+  SELECT m.id, m.organization_id, m.branch_id, m.pairing_expires_at, m.agent_token_hash, m.status
+  FROM tenant.migration_sessions m
+  WHERE m.pairing_code_hash = p_pairing_hash
+  LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION tenant.migration_lookup_by_agent_hash(p_agent_hash text)
+RETURNS TABLE (
+  id uuid,
+  organization_id uuid,
+  branch_id uuid,
+  status varchar
+)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = tenant, public
+AS $$
+  SELECT m.id, m.organization_id, m.branch_id, m.status
+  FROM tenant.migration_sessions m
+  WHERE m.agent_token_hash = p_agent_hash
+  LIMIT 1;
+$$;
+
 REVOKE ALL ON FUNCTION tenant.auth_lookup_user_by_email(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION tenant.auth_lookup_session_by_hash(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION tenant.migration_lookup_by_pairing_hash(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION tenant.migration_lookup_by_agent_hash(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION platform.list_organizations_summary(text, text, integer, integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION platform.count_organizations_summary(text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION platform.list_organization_branches_meta(uuid) FROM PUBLIC;
@@ -380,6 +421,8 @@ REVOKE ALL ON FUNCTION platform.update_organization_status(uuid, tenant."Organiz
 
 GRANT EXECUTE ON FUNCTION tenant.auth_lookup_user_by_email(text) TO medrishi_app;
 GRANT EXECUTE ON FUNCTION tenant.auth_lookup_session_by_hash(text) TO medrishi_app;
+GRANT EXECUTE ON FUNCTION tenant.migration_lookup_by_pairing_hash(text) TO medrishi_app;
+GRANT EXECUTE ON FUNCTION tenant.migration_lookup_by_agent_hash(text) TO medrishi_app;
 GRANT EXECUTE ON FUNCTION platform.list_organizations_summary(text, text, integer, integer) TO medrishi_app;
 GRANT EXECUTE ON FUNCTION platform.count_organizations_summary(text, text) TO medrishi_app;
 GRANT EXECUTE ON FUNCTION platform.list_organization_branches_meta(uuid) TO medrishi_app;

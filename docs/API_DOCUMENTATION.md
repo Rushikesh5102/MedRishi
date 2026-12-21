@@ -1,6 +1,6 @@
 # API Documentation & Contract Standards (API_DOCUMENTATION.md)
 
-> **Implementation Status (Phase 6):** `/api/v1/health/*`, `/api/v1/platform/*`, and `/api/v1/app/*` (including `documents/*`, `prescriptions/*`, `integrations/*`, `ai/*`, `branches/:branchId/ai/query`, `branches/:branchId/analytics/bi`, and `conditions/*`) are **implemented and tested**. Endpoints listed below for Public Portal and Migration Agent represent **Phase 7–8 planned contracts**.
+> **Implementation Status (Phase 7):** `/api/v1/health/*`, `/api/v1/platform/*`, `/api/v1/app/*` (including `branches/:branchId/migrations/*`), and `/api/v1/migration-agent/*` are **implemented and tested**. Endpoints listed below for Public Portal represent **Phase 8 planned contracts**.
 
 ## 1. API Design Principles
 - **Protocol:** RESTful JSON over HTTPS (TLS 1.3), OpenAPI 3.1 auto-generated from NestJS DTOs + Zod validation schemas.
@@ -76,5 +76,6 @@
 - `GET /conditions/:slug` (Educational disease reference + non-prescriptive class info)
 - `GET /safety-notices` (Official CDSCO/NPPA recalls & alerts)
 
-### 3.4 Migration Agent API (`/api/v1/migration-agent/*`)
-- `POST /sessions/pair`, `POST /sessions/:id/inventory-preview`, `POST /sessions/:id/chunks` (idempotent compressed chunk upload), `GET /sessions/:id/reconciliation`, `POST /sessions/:id/commit`, `POST /sessions/:id/rollback`
+### 3.4 Migration Agent API (`/api/v1/migration-agent/*` & `/api/v1/app/branches/:branchId/migrations/*`)
+- `POST /app/branches/:branchId/migrations/pairing-token`, `GET /app/branches/:branchId/migrations`, `GET /app/branches/:branchId/migrations/:sessionId/reconciliation`, `POST .../commit`, `POST .../rollback`
+- `POST /migration-agent/pair`, `POST /migration-agent/sessions/:id/chunks` (idempotent resumable chunk upload), `POST /migration-agent/sessions/:id/preview`

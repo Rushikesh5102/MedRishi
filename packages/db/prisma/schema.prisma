@@ -347,6 +347,7 @@ model Organization {
   emailIntegrationConfigs  EmailIntegrationConfig[]
   whatsAppMessageLogs      WhatsAppMessageLog[]
   aiQueryLogs              AiQueryLog[]
+  migrationSessions        MigrationSession[]
 
   @@index([status])
   @@map("organizations")
@@ -1215,6 +1216,73 @@ model AiQueryLog {
 
   @@index([organizationId, createdAt(sort: Desc)])
   @@map("ai_query_logs")
+  @@schema("tenant")
+}
+
+model MigrationSession {
+  id                       String    @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId           String    @map("organization_id") @db.Uuid
+  branchId                 String    @map("branch_id") @db.Uuid
+  createdByUserId          String    @map("created_by_user_id") @db.Uuid
+  sourceSoftware           String    @map("source_software") @db.VarChar(40)
+  extractionMethod         String    @map("extraction_method") @db.VarChar(40)
+  pairingCodeHash          String    @unique @map("pairing_code_hash") @db.VarChar(64)
+  pairingExpiresAt         DateTime  @map("pairing_expires_at") @db.Timestamptz(6)
+  agentTokenHash           String?   @unique @map("agent_token_hash") @db.VarChar(64)
+  agentHostname            String?   @map("agent_hostname") @db.VarChar(120)
+  status                   String    @default("PAIRED") @db.VarChar(32)
+  sourceCountsJson         Json      @default("{}") @map("source_counts_json")
+  domainClassificationJson Json      @default("[]") @map("domain_classification_json")
+  importedCountsJson       Json      @default("{}") @map("imported_counts_json")
+  lastCheckpointChunkSeq   Int       @default(0) @map("last_checkpoint_chunk_seq")
+  committedAt              DateTime? @map("committed_at") @db.Timestamptz(6)
+  rolledBackAt             DateTime? @map("rolled_back_at") @db.Timestamptz(6)
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization    Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  chunks          MigrationStagingChunk[]
+  importedRecords MigrationImportedRecord[]
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("migration_sessions")
+  @@schema("tenant")
+}
+
+model MigrationStagingChunk {
+  id             String   @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  sessionId      String   @map("session_id") @db.Uuid
+  chunkSeq       Int      @map("chunk_seq")
+  entityType     String   @map("entity_type") @db.VarChar(32)
+  idempotencyKey String   @map("idempotency_key") @db.Uuid
+  sha256Hash     String   @map("sha256_hash") @db.VarChar(64)
+  rowCount       Int      @map("row_count")
+  payloadJson    Json     @map("payload_json")
+  status         String   @default("STAGED") @db.VarChar(24)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  session MigrationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, idempotencyKey])
+  @@unique([sessionId, chunkSeq])
+  @@index([organizationId, sessionId])
+  @@map("migration_staging_chunks")
+  @@schema("tenant")
+}
+
+model MigrationImportedRecord {
+  id             String   @id @default(dbgenerated("public.uuid_generate_v7()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  sessionId      String   @map("session_id") @db.Uuid
+  entityType     String   @map("entity_type") @db.VarChar(32)
+  targetId       String   @map("target_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  session MigrationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, sessionId, entityType])
+  @@map("migration_imported_records")
   @@schema("tenant")
 }
 

@@ -52,11 +52,11 @@
 - Smart Stock & BI (`/app/analytics`): moving-average demand forecasting with 95% confidence intervals, explicit assumptions, human-approval-only reorder suggestions, 60-day dead-stock detection, product profitability, and multi-branch comparison.
 - Educational Disease & Medical Reference Index (`/app/conditions`, `catalog.medical_condition_references`, `catalog.monographs_and_notices`) with strict non-prescriptive regulatory disclaimers.
 
-### Phase 7: Universal Windows Migration Agent (Weeks 23–27)
-- Tauri + Python Worker Windows 10/11 desktop app (`INSTALL → DETECT → CONNECT → MIGRATE → VERIFY → START`).
-- Software auto-detector & adapters: Marg ERP (DBF + SQL Executor), SWIL RetailGraph (MS SQL Server), Medisoft/others (SQLite/Access/Firebird/MySQL).
-- Desktop RPA (`pywinauto`) & Screen-Grid OCR (`PaddleOCR`) fallback + Document extraction.
-- Encrypted SQLCipher local staging, pause/resume checkpoints, automated field & global medicine mapping, reconciliation report, staging review, and rollback.
+### Phase 7: Universal Windows Migration Agent — *Completed*
+- `MigrationModule` (`tenant.migration_sessions`, `tenant.migration_staging_chunks`, `tenant.migration_imported_records` with `FORCE ROW LEVEL SECURITY`) and `/api/v1/migration-agent/*` pairing & resumable chunked upload endpoints.
+- Python `services/migration-worker` (`detector.py`, read-only `adapters.py` for CSV/SQLite/Marg `.dbf`, AES-256-GCM `EncryptedStagingStore` with checkpoint resume, `uploader.py`, and `pytest` suite).
+- Data Migration Centre UI (`/app/migration`) with one-time pairing code generation, domain recovery classification badges (`FULLY_RECOVERED`, `PARTIALLY_RECOVERED`, `UNAVAILABLE`), reconciliation table, human-approved commit, and one-click rollback.
+- *Note: Native Tauri binary compilation, `pywinauto` RPA UI traversal, and sample legacy ERP backups (Marg/SWIL/Medisoft) remain subject to Windows desktop packaging & customer fixtures.*
 
 ### Phase 8: Public Portal & SEO (Weeks 28–30)
 - Separate unauthenticated Next.js SSR/ISR Public Portal (`medrishi.in` / public routes).

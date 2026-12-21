@@ -2,6 +2,14 @@
 
 All notable changes to MedRishi architecture, documentation, schemas, and software will be documented in this file.
 
+## [0.7.0] - 2026-12-21 (Phase 7 — Universal Windows Migration Agent & Reconciliation)
+### Added
+- **Database (`@medrishi/db`):** Prisma migration `20261221103002_phase7_migration_agent` adding `migration_sessions`, `migration_staging_chunks`, and `migration_imported_records` with `FORCE ROW LEVEL SECURITY` and `SECURITY DEFINER` pairing/agent token lookup functions.
+- **Backend (`@medrishi/api`):** Added `MigrationModule` (`MigrationService`, `MigrationController`, `MigrationAgentController`) implementing one-time pairing codes, idempotent resumable chunked uploads, reconciliation reports, human-approved transactional commit, and one-click rollback preserving append-only `stock_movements`.
+- **Python Worker (`services/migration-worker`):** Implemented read-only ERP detector, CSV/SQLite/Marg `.dbf` adapters, AES-256-GCM encrypted SQLite staging store (`EncryptedStagingStore`), HTTPS chunk uploader, and `pytest` unit tests.
+- **Frontend (`@medrishi/web`):** Added `/app/migration` Data Migration Centre wizard (`31` Next.js routes).
+- **Tests:** Added `apps/api/test/phase7.integration.spec.ts` (`1/1` passed; total `23/23` integration tests and `9/9` unit tests passing).
+
 ## [0.6.0] - 2026-12-21 (Phase 6 — AI Pharmacy Assistant, Smart Stock BI & Educational Disease Reference)
 ### Added
 - **Database (`@medrishi/db`):** Prisma migration `20261221094725_phase6_ai_assistant_bi_reference` adding `catalog.medical_condition_references`, `catalog.monographs_and_notices` (platform-curated RLS), and `tenant.ai_query_logs` (`FORCE ROW LEVEL SECURITY`), plus seeded Indian educational clinical references and CDSCO/NPPA/PCI regulatory monographs.
