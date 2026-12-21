@@ -15,6 +15,7 @@ import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { AutomationModule } from './modules/automation/automation.module.js';
 import { AiModule } from './modules/ai/ai.module.js';
 import { MigrationModule } from './modules/migration/migration.module.js';
+import { PublicPortalModule } from './modules/public-portal/public-portal.module.js';
 import {
   AllExceptionsFilter,
   CorrelationIdMiddleware,
@@ -45,6 +46,7 @@ import {
     AutomationModule,
     AiModule,
     MigrationModule,
+    PublicPortalModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -58,10 +58,10 @@
 - Data Migration Centre UI (`/app/migration`) with one-time pairing code generation, domain recovery classification badges (`FULLY_RECOVERED`, `PARTIALLY_RECOVERED`, `UNAVAILABLE`), reconciliation table, human-approved commit, and one-click rollback.
 - *Note: Native Tauri binary compilation, `pywinauto` RPA UI traversal, and sample legacy ERP backups (Marg/SWIL/Medisoft) remain subject to Windows desktop packaging & customer fixtures.*
 
-### Phase 8: Public Portal & SEO (Weeks 28–30)
-- Separate unauthenticated Next.js SSR/ISR Public Portal (`medrishi.in` / public routes).
-- Medicine, composition, brand, manufacturer, and barcode search; comparison; NPPA/MRP reference; educational disease pages; safety notices & FAQs.
-- Strict schema-level isolation guaranteeing zero exposure of tenant stock, customer, Rx, or financial data.
+### Phase 8: Public Portal & SEO — *Completed*
+- Unauthenticated `PublicPortalModule` (`/api/v1/public/*`) querying strictly `catalog.*` tables with zero exposure of tenant stock, customer, prescription, or financial data.
+- Public Medicine Search (`/public`), Educational Disease Reference (`/public/conditions`), Official Safety Notices & FAQs (`/public/safety-notices`), plus `robots.ts` and `sitemap.ts`.
+- Side-by-side comparison, NPPA ceiling / MRP reference display, and mandatory non-prescriptive regulatory disclaimers.
 
 ### Phase 9: Hardening, Compliance Audit & Production Launch (Weeks 31–34)
 - Multi-tenant isolation & RBAC penetration testing, OWASP ZAP / CASA pre-audit.

@@ -1,6 +1,6 @@
 # API Documentation & Contract Standards (API_DOCUMENTATION.md)
 
-> **Implementation Status (Phase 7):** `/api/v1/health/*`, `/api/v1/platform/*`, `/api/v1/app/*` (including `branches/:branchId/migrations/*`), and `/api/v1/migration-agent/*` are **implemented and tested**. Endpoints listed below for Public Portal represent **Phase 8 planned contracts**.
+> **Implementation Status (Phase 8):** `/api/v1/health/*`, `/api/v1/platform/*`, `/api/v1/app/*`, `/api/v1/migration-agent/*`, and `/api/v1/public/*` are **implemented and tested**. Remaining Phase 9 work covers production hardening, load/penetration testing, and legal/compliance sign-off.
 
 ## 1. API Design Principles
 - **Protocol:** RESTful JSON over HTTPS (TLS 1.3), OpenAPI 3.1 auto-generated from NestJS DTOs + Zod validation schemas.

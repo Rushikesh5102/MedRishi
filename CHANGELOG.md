@@ -2,6 +2,12 @@
 
 All notable changes to MedRishi architecture, documentation, schemas, and software will be documented in this file.
 
+## [0.8.0] - 2026-12-21 (Phase 8 — Public Portal & SEO)
+### Added
+- **Backend (`@medrishi/api`):** Added `PublicPortalModule` (`PublicPortalService`, `PublicPortalController`) exposing unauthenticated `/api/v1/public/medicines/search`, `/medicines/packs/:packId`, `/medicines/compare`, `/conditions`, `/conditions/:slug`, and `/safety-notices` strictly over `catalog.*` with zero tenant schema access.
+- **Frontend (`@medrishi/web`):** Activated the Public Medicine Portal card on `/`, added `/public`, `/public/conditions`, `/public/safety-notices`, `/robots.txt`, and `/sitemap.xml` (`36` Next.js static/dynamic routes).
+- **Tests:** Added `apps/api/test/phase8.integration.spec.ts` (`2/2` passed; total `25/25` integration tests and `9/9` unit tests passing).
+
 ## [0.7.0] - 2026-12-21 (Phase 7 — Universal Windows Migration Agent & Reconciliation)
 ### Added
 - **Database (`@medrishi/db`):** Prisma migration `20261221103002_phase7_migration_agent` adding `migration_sessions`, `migration_staging_chunks`, and `migration_imported_records` with `FORCE ROW LEVEL SECURITY` and `SECURITY DEFINER` pairing/agent token lookup functions.

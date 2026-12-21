@@ -63,23 +63,26 @@ export default function HomePage() {
           </Link>
         </Card>
 
-        <Card className="flex flex-col justify-between opacity-85">
+        <Card className="flex flex-col justify-between">
           <div>
             <div className="mb-4 flex items-center justify-between">
               <div className="rounded-lg bg-amber-50 p-2.5 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
                 <Globe className="h-5 w-5" />
               </div>
-              <Badge tone="warning">Scheduled Phase 8</Badge>
+              <Badge tone="success">Operational</Badge>
             </div>
             <h2 className="text-lg font-semibold">Public Medicine Portal</h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-              Unauthenticated SEO medicine, salt composition, and educational safety reference
-              portal. Scheduled after Phase 4 Global Medicine Catalog.
+              Unauthenticated SEO medicine, salt composition, comparison, NPPA/MRP reference, and
+              educational safety portal. Strictly isolated from private pharmacy data.
             </p>
           </div>
-          <span className="mt-6 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-            <CheckCircle2 className="h-3.5 w-3.5" /> Architecture documented in docs/PRD.md
-          </span>
+          <Link
+            href="/public"
+            className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-amber-700 hover:text-amber-800 dark:text-amber-300"
+          >
+            Open Public Portal <ArrowRight className="h-4 w-4" />
+          </Link>
         </Card>
       </div>
     </main>

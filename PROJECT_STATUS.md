@@ -1,7 +1,7 @@
 # Project Status (PROJECT_STATUS.md)
 
 **Last Updated:** 2026-12-21  
-**Current Phase:** Phase 7 — Universal Windows Migration Agent (**COMPLETE** — Ready for Phase 8 Authorization)
+**Current Phase:** Phase 8 — Public Portal & SEO (**COMPLETE** — Ready for Phase 9 Authorization)
 
 ---
 
@@ -17,7 +17,7 @@
 | **Phase 5** | Document Intelligence, OCR & Gmail/WhatsApp | **COMPLETE** | Python FastAPI OCR sidecar (`services/ocr-service`), Document Ingestion & Pending GRN Drafts with SHA-256 duplicate blocking & human approval (`/app/documents`), Prescription Capture & Registered Pharmacist Verification with allergy/duplicate-ingredient/illegible safety flags (`/app/prescriptions`), Stage 1 Dedicated Invoice-Forwarding Email + Stage 2 Gmail OAuth (`gmail.readonly`) boundary, and DPDP consent-gated WhatsApp Cloud API + `STOP` opt-out (`/app/integrations`). |
 | **Phase 6** | AI Pharmacy Assistant & Forecasting | **COMPLETE** | Provider-independent `LlmRouterService` (`DETERMINISTIC_LOCAL` fallback + optional OpenAI/vLLM), Permission-aware NL Assistant (`AiAssistantService`, `ai_query_logs` with `FORCE ROW LEVEL SECURITY`), Smart Stock & BI (`SmartBiService` demand forecasts with 95% CI & assumptions, 60-day dead stock, product profitability, branch comparison), and Educational Disease Reference (`catalog.medical_condition_references` + `catalog.monographs_and_notices`). |
 | **Phase 7** | Universal Windows Migration Agent | **COMPLETE** | `MigrationModule` (`migration_sessions`, `migration_staging_chunks`, `migration_imported_records` with `FORCE ROW LEVEL SECURITY`), one-time pairing tokens, idempotent resumable chunked uploads, reconciliation report with recovery classifications, transactional commit, and one-click rollback (`/app/migration`), plus Python `services/migration-worker` (read-only SQLite/CSV/Marg DBF adapters & AES-256-GCM encrypted SQLite staging). |
-| **Phase 8** | Public Portal & SEO | NOT IMPLEMENTED | Depends on Phase 4. |
+| **Phase 8** | Public Portal & SEO | **COMPLETE** | Unauthenticated `PublicPortalModule` (`/api/v1/public/medicines/*`, `/conditions/*`, `/safety-notices`) reading strictly from `catalog.*` with zero tenant exposure, SEO Public Portal UI (`/public`, `/public/conditions`, `/public/safety-notices`, `/robots.txt`, `/sitemap.xml`), side-by-side comparison, NPPA/MRP references, and non-prescriptive medical disclaimers. |
 | **Phase 9** | Hardening, Security Audit & Launch Prep | NOT IMPLEMENTED | Depends on Phases 2–8. |
 
 ---

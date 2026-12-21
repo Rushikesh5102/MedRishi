@@ -1,0 +1,270 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.module.js';
+
+const PUBLIC_NON_PRESCRIPTIVE_NOTICE =
+  'Educational & informational reference only. MedRishi Public Portal does not prescribe medicines, recommend self-medication, or authorize substitution. Always consult a registered medical practitioner.';
+
+@Injectable()
+export class PublicPortalService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async searchMedicines(query = '', type: 'all' | 'brand' | 'salt' | 'manufacturer' | 'barcode' = 'all') {
+    const q = query.trim();
+
+    const packs = await this.prisma.client.medicinePack.findMany({
+      where: q
+        ? type === 'barcode'
+          ? { gtinBarcode: { equals: q, mode: 'insensitive' } }
+          : type === 'brand'
+            ? { product: { brandName: { contains: q, mode: 'insensitive' } } }
+            : type === 'manufacturer'
+              ? { product: { manufacturer: { legalName: { contains: q, mode: 'insensitive' } } } }
+              : type === 'salt'
+                ? { product: { formulation: { compositionSummary: { contains: q, mode: 'insensitive' } } } }
+                : {
+                    OR: [
+                      { gtinBarcode: { equals: q, mode: 'insensitive' } },
+                      { product: { brandName: { contains: q, mode: 'insensitive' } } },
+                      { product: { formulation: { compositionSummary: { contains: q, mode: 'insensitive' } } } },
+                      { product: { manufacturer: { legalName: { contains: q, mode: 'insensitive' } } } },
+                    ],
+                  }
+        : undefined,
+      include: {
+        product: {
+          include: {
+            formulation: {
+              include: {
+                ingredients: {
+                  include: { ingredient: true, saltForm: true },
+                },
+              },
+            },
+            manufacturer: true,
+            marketer: true,
+          },
+        },
+      },
+      orderBy: { product: { brandName: 'asc' } },
+      take: 40,
+    });
+
+    return {
+      query: q,
+      searchType: type,
+      medicalDisclaimer: PUBLIC_NON_PRESCRIPTIVE_NOTICE,
+      items: packs.map((p) => ({
+        packId: p.id,
+        productId: p.productId,
+        brandName: p.product.brandName,
+        compositionSummary: p.product.formulation.compositionSummary,
+        dosageForm: p.product.formulation.dosageForm,
+        route: p.product.formulation.route,
+        releaseCharacteristic: p.product.formulation.releaseCharacteristic,
+        manufacturerName: p.product.manufacturer.legalName,
+        marketerName: p.product.marketer?.legalName ?? null,
+        packLabel: p.packLabel,
+        unitsPerPack: p.unitsPerPack,
+        gtinBarcode: p.gtinBarcode,
+        mrpReference: p.mrpReference ? Number(p.mrpReference) : null,
+        nppaCeilingPrice: p.nppaCeilingPrice ? Number(p.nppaCeilingPrice) : null,
+        isNlemScheduled: p.isNlemScheduled,
+        scheduleClass: p.product.scheduleClass,
+        isBanned: p.product.isBanned,
+        banNotificationRef: p.product.banNotificationRef,
+        verificationStatus: p.product.verificationStatus,
+        lastVerifiedAt: p.product.lastVerifiedAt.toISOString(),
+      })),
+    };
+  }
+
+  async getPackDetail(packId: string) {
+    const p = await this.prisma.client.medicinePack.findUnique({
+      where: { id: packId },
+      include: {
+        product: {
+          include: {
+            formulation: {
+              include: {
+                ingredients: {
+                  include: { ingredient: true, saltForm: true },
+                },
+              },
+            },
+            manufacturer: true,
+            marketer: true,
+          },
+        },
+      },
+    });
+
+    if (!p) {
+      throw new NotFoundException({
+        code: 'PUBLIC_MEDICINE_NOT_FOUND',
+        message: 'Medicine pack not found in the Global Medicine Database.',
+      });
+    }
+
+    const provenance = await this.prisma.client.sourceProvenance.findMany({
+      where: { entityId: { in: [p.productId, p.id] } },
+      select: { sourceName: true, sourceRecordId: true, sourceUrl: true, capturedAt: true },
+    });
+
+    return {
+      packId: p.id,
+      productId: p.productId,
+      brandName: p.product.brandName,
+      compositionSummary: p.product.formulation.compositionSummary,
+      dosageForm: p.product.formulation.dosageForm,
+      route: p.product.formulation.route,
+      releaseCharacteristic: p.product.formulation.releaseCharacteristic,
+      ingredients: p.product.formulation.ingredients.map((ing) => ({
+        innName: ing.ingredient.innName,
+        saltName: ing.saltForm?.saltName ?? null,
+        strengthValue: Number(ing.strengthValue),
+        strengthUnit: ing.strengthUnit,
+        isNlemEssential: ing.ingredient.isNlemEssential,
+      })),
+      manufacturerName: p.product.manufacturer.legalName,
+      marketerName: p.product.marketer?.legalName ?? null,
+      packLabel: p.packLabel,
+      unitsPerPack: p.unitsPerPack,
+      gtinBarcode: p.gtinBarcode,
+      hsnCode: p.hsnCode,
+      defaultGstRate: Number(p.defaultGstRate),
+      mrpReference: p.mrpReference ? Number(p.mrpReference) : null,
+      nppaCeilingPrice: p.nppaCeilingPrice ? Number(p.nppaCeilingPrice) : null,
+      isNlemScheduled: p.isNlemScheduled,
+      scheduleClass: p.product.scheduleClass,
+      isBanned: p.product.isBanned,
+      banNotificationRef: p.product.banNotificationRef,
+      verificationStatus: p.product.verificationStatus,
+      lastVerifiedAt: p.product.lastVerifiedAt.toISOString(),
+      sources: provenance,
+      medicalDisclaimer: PUBLIC_NON_PRESCRIPTIVE_NOTICE,
+    };
+  }
+
+  async comparePacks(packIds: string[]) {
+    if (packIds.length < 2 || packIds.length > 4) {
+      throw new BadRequestException({
+        code: 'INVALID_COMPARISON_COUNT',
+        message: 'Provide between 2 and 4 medicine pack IDs to compare.',
+      });
+    }
+
+    const packs = await Promise.all(packIds.map((id) => this.getPackDetail(id)));
+    return {
+      comparedCount: packs.length,
+      medicalDisclaimer: PUBLIC_NON_PRESCRIPTIVE_NOTICE,
+      packs,
+    };
+  }
+
+  async listConditions(query?: string, category?: string) {
+    const q = query?.trim();
+    const rows = await this.prisma.client.medicalConditionReference.findMany({
+      where: {
+        isVerified: true,
+        ...(category ? { category: { equals: category, mode: 'insensitive' } } : {}),
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q, mode: 'insensitive' } },
+                { category: { contains: q, mode: 'insensitive' } },
+                { summary: { contains: q, mode: 'insensitive' } },
+                { icd10Code: { contains: q, mode: 'insensitive' } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: { name: 'asc' },
+      take: 30,
+    });
+
+    return rows.map((r) => ({
+      id: r.id,
+      slug: r.slug,
+      name: r.name,
+      icd10Code: r.icd10Code,
+      category: r.category,
+      summary: r.summary,
+      types: Array.isArray(r.typesJson) ? (r.typesJson as string[]) : [],
+      medicineCategories: Array.isArray(r.medicineCategoriesJson)
+        ? (r.medicineCategoriesJson as string[])
+        : [],
+      guidelinesSummary: r.guidelinesSummary,
+      safetyWarnings: Array.isArray(r.safetyWarningsJson) ? (r.safetyWarningsJson as string[]) : [],
+      clinicalResources: Array.isArray(r.clinicalResourcesJson)
+        ? (r.clinicalResourcesJson as Array<{ title: string; url: string }>)
+        : [],
+      isVerified: r.isVerified,
+      sourceReference: r.sourceReference,
+      nonPrescriptiveNotice: PUBLIC_NON_PRESCRIPTIVE_NOTICE,
+    }));
+  }
+
+  async getConditionBySlug(slug: string) {
+    const all = await this.listConditions();
+    const match = all.find((c) => c.slug === slug);
+    if (!match) {
+      throw new NotFoundException({
+        code: 'CONDITION_NOT_FOUND',
+        message: 'Educational condition reference not found.',
+      });
+    }
+    return match;
+  }
+
+  async getSafetyNotices() {
+    const [monographs, bannedProducts] = await Promise.all([
+      this.prisma.client.catalogMonograph.findMany({
+        orderBy: { publishedAt: 'desc' },
+        take: 25,
+      }),
+      this.prisma.client.medicineProduct.findMany({
+        where: { isBanned: true },
+        include: { formulation: true, manufacturer: true },
+        orderBy: { updatedAt: 'desc' },
+        take: 25,
+      }),
+    ]);
+
+    return {
+      notices: monographs.map((m) => ({
+        id: m.id,
+        entityType: m.entityType,
+        title: m.title,
+        content: m.content,
+        sourceName: m.sourceName,
+        sourceUrl: m.sourceUrl,
+        publishedAt: m.publishedAt.toISOString(),
+      })),
+      bannedProducts: bannedProducts.map((p) => ({
+        productId: p.id,
+        brandName: p.brandName,
+        compositionSummary: p.formulation.compositionSummary,
+        manufacturerName: p.manufacturer.legalName,
+        banNotificationRef: p.banNotificationRef,
+      })),
+      faqs: [
+        {
+          question: 'Does MedRishi Public Portal show local pharmacy stock or prices?',
+          answer:
+            'No. The Public Portal only displays verified Global Medicine Database records and official NPPA/MRP reference prices. Private pharmacy inventory, customer records, and prescriptions are strictly isolated.',
+        },
+        {
+          question: 'Can I purchase or get a prescription for medicines here?',
+          answer:
+            'No. Under the Drugs Rules, 1945 and Pharmacy Practice Regulations, 2015, Schedule H, H1, and X medicines require a valid prescription from a registered medical practitioner.',
+        },
+        {
+          question: 'How is NPPA Ceiling Price different from MRP?',
+          answer:
+            'For NLEM-scheduled formulations, the National Pharmaceutical Pricing Authority (NPPA) notifies a ceiling price under DPCO 2013. Retail prices cannot exceed the notified ceiling plus applicable GST or the printed MRP.',
+        },
+      ],
+      medicalDisclaimer: PUBLIC_NON_PRESCRIPTIVE_NOTICE,
+    };
+  }
+}
