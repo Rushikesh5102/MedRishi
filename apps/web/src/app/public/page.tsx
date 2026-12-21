@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { GitCompare, Search } from 'lucide-react';
+import { Building2, Database, FlaskConical, GitCompare, Layers, Pill, Search, ShieldCheck } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Input, LoadingState, Select } from '@medrishi/ui';
 import { apiRequest } from '@/lib/api';
 
@@ -26,10 +26,27 @@ interface PublicMedicineItem {
   verificationStatus: string;
 }
 
+interface PublicCatalogStats {
+  products: number;
+  packs: number;
+  formulations: number;
+  ingredients: number;
+  manufacturers: number;
+  categoriesCount: number;
+  nlemPacks: number;
+  bannedProducts: number;
+  conditionsCount: number;
+  schedules: Array<{ scheduleClass: string; count: number }>;
+  dosageForms: Array<{ dosageForm: string; count: number }>;
+  sources: Array<{ sourceName: string; count: number }>;
+  topCategories: Array<{ name: string; count: number }>;
+}
+
 export default function PublicMedicineSearchPage() {
   const [query, setQuery] = useState('');
   const [searchType, setSearchType] = useState<'all' | 'brand' | 'salt' | 'manufacturer' | 'barcode'>('all');
   const [items, setItems] = useState<PublicMedicineItem[]>([]);
+  const [stats, setStats] = useState<PublicCatalogStats | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compared, setCompared] = useState<PublicMedicineItem[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,6 +69,11 @@ export default function PublicMedicineSearchPage() {
 
   useEffect(() => {
     void runSearch('', 'all');
+    apiRequest<PublicCatalogStats>('/public/catalog/stats')
+      .then((res) => setStats(res))
+      .catch(() => {
+        // Non-blocking optional stats banner
+      });
   }, [runSearch]);
 
   function toggleCompare(packId: string) {
@@ -74,14 +96,96 @@ export default function PublicMedicineSearchPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Public Medicine Search</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Search verified brand names, generic salt compositions, manufacturers, GTIN barcodes, and NPPA/MRP reference prices.
-        </p>
-      </div>
+      {/* Elevated Hero Banner */}
+      <section className="relative overflow-hidden rounded-2xl border border-teal-200/70 bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 p-6 text-white shadow-lg sm:p-8 dark:border-teal-800/50">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-16 -right-16 h-60 w-60 rounded-full bg-teal-500/20 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-20 -left-16 h-60 w-60 rounded-full bg-cyan-500/15 blur-3xl"
+        />
+        <div className="relative z-10 max-w-3xl space-y-3">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-teal-400/30 bg-teal-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-teal-300">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Verified Global Medicine Intelligence
+          </div>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+            Public Medicine Search &amp; Transparency
+          </h1>
+          <p className="text-sm text-slate-300 sm:text-base">
+            Search verified brand names, generic salt compositions, manufacturers, GTIN barcodes, and NPPA/MRP reference prices — with zero login required.
+          </p>
+        </div>
 
-      <Card className="p-4">
+        {/* Live Database Coverage Stats */}
+        {stats ? (
+          <div className="relative z-10 mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+              <div className="flex items-center gap-1.5 text-[11px] text-teal-300">
+                <Pill className="h-3.5 w-3.5" /> Medicines
+              </div>
+              <div className="mt-1 text-2xl font-bold tabular-nums">{stats.products}</div>
+              <div className="text-[10px] text-slate-400">{stats.packs} packs</div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+              <div className="flex items-center gap-1.5 text-[11px] text-cyan-300">
+                <Building2 className="h-3.5 w-3.5" /> Companies
+              </div>
+              <div className="mt-1 text-2xl font-bold tabular-nums">{stats.manufacturers}</div>
+              <div className="text-[10px] text-slate-400">Manufacturers</div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+              <div className="flex items-center gap-1.5 text-[11px] text-emerald-300">
+                <Layers className="h-3.5 w-3.5" /> Categories
+              </div>
+              <div className="mt-1 text-2xl font-bold tabular-nums">{stats.categoriesCount}</div>
+              <div className="text-[10px] text-slate-400">Therapeutic classes</div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+              <div className="flex items-center gap-1.5 text-[11px] text-sky-300">
+                <FlaskConical className="h-3.5 w-3.5" /> Ingredients
+              </div>
+              <div className="mt-1 text-2xl font-bold tabular-nums">{stats.ingredients}</div>
+              <div className="text-[10px] text-slate-400">{stats.formulations} formulations</div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+              <div className="flex items-center gap-1.5 text-[11px] text-amber-300">
+                <Database className="h-3.5 w-3.5" /> Data Sources
+              </div>
+              <div className="mt-1 text-2xl font-bold tabular-nums">{stats.sources.length}</div>
+              <div className="text-[10px] text-slate-400 truncate">
+                {stats.sources.map((s) => s.sourceName).join(', ') || 'Curated'}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+              <div className="flex items-center gap-1.5 text-[11px] text-fuchsia-300">
+                <ShieldCheck className="h-3.5 w-3.5" /> NLEM / Guides
+              </div>
+              <div className="mt-1 text-2xl font-bold tabular-nums">{stats.nlemPacks}</div>
+              <div className="text-[10px] text-slate-400">{stats.conditionsCount} condition guides</div>
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      {stats && stats.schedules.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <span className="font-semibold text-slate-800 dark:text-slate-200">Live Catalog Breakdown:</span>
+          {stats.schedules.map((s) => (
+            <Badge key={s.scheduleClass} tone="info">Schedule {s.scheduleClass}: {s.count}</Badge>
+          ))}
+          {stats.dosageForms.map((d) => (
+            <Badge key={d.dosageForm} tone="neutral">{d.dosageForm}: {d.count}</Badge>
+          ))}
+          {stats.sources.map((s) => (
+            <Badge key={s.sourceName} tone="success">{s.sourceName}: {s.count}</Badge>
+          ))}
+        </div>
+      ) : null}
+
+      <Card className="border-slate-200/80 bg-white/90 p-4 shadow-sm surface-glass dark:border-slate-800 dark:bg-slate-900/90">
         <form
           onSubmit={(e) => {
             e.preventDefault();

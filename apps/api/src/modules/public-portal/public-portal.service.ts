@@ -218,6 +218,71 @@ export class PublicPortalService {
     return match;
   }
 
+  async getCatalogStats() {
+    const [
+      products,
+      packs,
+      formulations,
+      ingredients,
+      manufacturers,
+      nlemPacks,
+      bannedProducts,
+      conditionsCount,
+      schedules,
+      dosageForms,
+      sources,
+      categories,
+    ] = await Promise.all([
+      this.prisma.client.medicineProduct.count({ where: { verificationStatus: 'VERIFIED' } }),
+      this.prisma.client.medicinePack.count({ where: { product: { verificationStatus: 'VERIFIED' } } }),
+      this.prisma.client.genericFormulation.count(),
+      this.prisma.client.activeIngredient.count(),
+      this.prisma.client.manufacturer.count(),
+      this.prisma.client.medicinePack.count({
+        where: { isNlemScheduled: true, product: { verificationStatus: 'VERIFIED' } },
+      }),
+      this.prisma.client.medicineProduct.count({ where: { isBanned: true, verificationStatus: 'VERIFIED' } }),
+      this.prisma.client.medicalConditionReference.count({ where: { isVerified: true } }),
+      this.prisma.client.medicineProduct.groupBy({
+        by: ['scheduleClass'],
+        where: { verificationStatus: 'VERIFIED' },
+        _count: true,
+      }),
+      this.prisma.client.genericFormulation.groupBy({
+        by: ['dosageForm'],
+        _count: true,
+      }),
+      this.prisma.client.sourceProvenance.groupBy({
+        by: ['sourceName'],
+        _count: true,
+      }),
+      this.prisma.client.activeIngredient.groupBy({
+        by: ['therapeuticClass'],
+        where: { therapeuticClass: { not: null } },
+        _count: true,
+      }),
+    ]);
+
+    return {
+      products,
+      packs,
+      formulations,
+      ingredients,
+      manufacturers,
+      categoriesCount: categories.length,
+      nlemPacks,
+      bannedProducts,
+      conditionsCount,
+      schedules: schedules.map((s) => ({ scheduleClass: s.scheduleClass, count: s._count })),
+      dosageForms: dosageForms.map((d) => ({ dosageForm: d.dosageForm, count: d._count })),
+      sources: sources.map((s) => ({ sourceName: s.sourceName, count: s._count })),
+      topCategories: categories
+        .map((c) => ({ name: c.therapeuticClass ?? 'Uncategorized', count: c._count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 12),
+    };
+  }
+
   async getSafetyNotices() {
     const [monographs, bannedProducts] = await Promise.all([
       this.prisma.client.catalogMonograph.findMany({

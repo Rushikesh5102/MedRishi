@@ -37,6 +37,7 @@ import { apiRequest } from '@/lib/api';
 import { useTheme } from './theme-provider';
 import { BRANDING } from '@/config/branding';
 import { CommandPalette } from './command-palette';
+import { WelcomeOverlay } from './welcome-overlay';
 
 const TENANT_TOKEN_KEY = 'medrishi_tenant_access_token';
 const TENANT_BRANCH_KEY = 'medrishi_tenant_active_branch';
@@ -214,6 +215,16 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
     <TenantAuthContext.Provider
       value={{ token, profile, activeBranchId, setActiveBranchId, setSession, hasPermission, logout }}
     >
+      <WelcomeOverlay
+        domain="PHARMACY"
+        displayName={profile.fullName}
+        roleLabel={
+          profile.roles[0]?.roleCode === 'OWNER'
+            ? 'Admin'
+            : profile.roles[0]?.roleName ?? 'Team Member'
+        }
+        orgName={profile.organizationName}
+      />
       <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
         <aside className="hidden w-64 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 md:flex print:hidden">
           <div className="flex items-center gap-2.5 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
@@ -236,8 +247,8 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
                     href={item.href}
                     className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
                       active
-                        ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300'
-                        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                        ? 'bg-gradient-to-r from-teal-50 to-cyan-50 text-teal-800 shadow-xs ring-1 ring-teal-200/70 dark:from-teal-950/70 dark:to-cyan-950/50 dark:text-teal-300 dark:ring-teal-800/60'
+                        : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/80 dark:hover:text-white'
                     }`}
                   >
                     <Icon className="h-4 w-4" />
@@ -319,8 +330,8 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
 
-        <div className="flex flex-1 flex-col min-w-0">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6 dark:border-slate-800 dark:bg-slate-900 print:hidden">
+        <div className="flex flex-1 flex-col min-w-0 bg-medrishi-mesh">
+          <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white/85 px-4 py-3 surface-glass sm:px-6 dark:border-slate-800/80 dark:bg-slate-900/85 print:hidden">
             <div className="flex items-center gap-2 sm:gap-3">
               <Button
                 variant="ghost"

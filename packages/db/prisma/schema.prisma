@@ -1340,6 +1340,12 @@ enum CatalogSourceName {
   DRUGSETU
   MIMS
   MANUAL_CURATION
+  OPENFDA
+  RXNORM
+  DAILYMED
+  PUBCHEM
+  JAN_AUSHADHI
+  OPENSOURCE_DATASET
 
   @@schema("catalog")
 }

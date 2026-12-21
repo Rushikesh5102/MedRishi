@@ -381,8 +381,59 @@ export const catalogIngredientInputSchema = z.object({
   isNlemEssential: z.boolean().default(false),
 });
 
+export const catalogSourceNameEnum = z.enum([
+  'CDSCO',
+  'NPPA',
+  'NLEM',
+  'DRUGSETU',
+  'MIMS',
+  'MANUAL_CURATION',
+  'OPENFDA',
+  'RXNORM',
+  'DAILYMED',
+  'PUBCHEM',
+  'JAN_AUSHADHI',
+  'OPENSOURCE_DATASET',
+]);
+
+export const fetchPublicCatalogSchema = z.object({
+  provider: z.enum(['OPENFDA', 'RXNORM', 'DAILYMED', 'PUBCHEM']),
+  query: z.string().trim().min(2).max(120),
+  limit: z.coerce.number().int().min(1).max(15).default(5),
+});
+
+export const bulkImportCatalogSchema = z.object({
+  sourceName: z.enum(['CDSCO', 'NPPA', 'NLEM', 'JAN_AUSHADHI', 'OPENSOURCE_DATASET', 'MANUAL_CURATION']),
+  sourceLicense: z.string().trim().max(120).optional(),
+  sourceUrl: z.string().trim().url().max(500).optional(),
+  records: z
+    .array(
+      z.object({
+        sourceRecordId: z.string().trim().min(1).max(120),
+        brandName: z.string().trim().min(2).max(160),
+        manufacturerName: z.string().trim().min(2).max(180).default('Unverified Manufacturer'),
+        innName: z.string().trim().min(2).max(160),
+        saltName: z.string().trim().max(160).optional(),
+        strengthValue: z.coerce.number().positive().max(1000000).default(1),
+        strengthUnit: z.string().trim().min(1).max(20).default('unit'),
+        dosageForm: z.string().trim().min(2).max(60).default('Tablet'),
+        route: z.string().trim().min(2).max(60).default('Oral'),
+        releaseCharacteristic: z.enum(['IR', 'SR', 'XR', 'ER', 'DR', 'MD', 'CR']).default('IR'),
+        scheduleClass: z.enum(['OTC', 'H', 'H1', 'X', 'G', 'NDPS', 'C_C1']).default('OTC'),
+        packLabel: z.string().trim().min(2).max(80).default('Strip of 10'),
+        unitsPerPack: z.coerce.number().int().min(1).max(1000).default(10),
+        mrpReference: z.coerce.number().positive().max(1000000).optional(),
+        nppaCeilingPrice: z.coerce.number().positive().max(1000000).optional(),
+        isNlemScheduled: z.boolean().default(false),
+        therapeuticClass: z.string().trim().max(120).optional(),
+      }),
+    )
+    .min(1)
+    .max(200),
+});
+
 export const submitCatalogCandidateSchema = z.object({
-  sourceName: z.enum(['CDSCO', 'NPPA', 'NLEM', 'DRUGSETU', 'MIMS', 'MANUAL_CURATION']),
+  sourceName: catalogSourceNameEnum,
   sourceRecordId: z.string().trim().min(1).max(120),
   sourceUrl: z.string().trim().url().max(500).optional(),
   brandName: z.string().trim().min(2).max(160),

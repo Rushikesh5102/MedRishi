@@ -8,6 +8,19 @@ import { Badge, Button, Card, EmptyState, ErrorState, Input, Select, StatCardSke
 import { ApiClientError, apiRequest } from '@/lib/api';
 import { usePlatformAuth } from '@/components/platform-shell';
 
+interface PlanLimitsDto {
+  planCode: 'STARTER' | 'GROWTH' | 'CHAIN' | 'ENTERPRISE';
+  label: string;
+  monthlyPriceInr: number | null;
+  annualPriceInr: number | null;
+  maxBranches: number | null;
+  maxUsers: number | null;
+  ocrEnabled: boolean;
+  aiAssistantEnabled: boolean;
+  multiBranchEnabled: boolean;
+  customOverridesEnabled: boolean;
+}
+
 interface OrgDetailDto {
   id: string;
   name: string;
@@ -16,8 +29,10 @@ interface OrgDetailDto {
   pan: string | null;
   status: 'ACTIVE' | 'TRIAL' | 'SUSPENDED';
   planCode: string;
+  planLimits?: PlanLimitsDto;
   gstAatoTier: string;
   subscriptionStatus: string;
+  trialEndsAt: string | null;
   branchCount: number;
   employeeCount: number;
   createdAt: string;
@@ -88,6 +103,13 @@ export default function PlatformOrgDetailPage() {
   const [reason, setReason] = useState('');
   const [updating, setUpdating] = useState(false);
 
+  // Subscription plan update
+  const [nextPlanCode, setNextPlanCode] = useState<'STARTER' | 'GROWTH' | 'CHAIN' | 'ENTERPRISE'>('STARTER');
+  const [nextSubStatus, setNextSubStatus] = useState<'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED'>('ACTIVE');
+  const [nextTrialEndsAt, setNextTrialEndsAt] = useState('');
+  const [subReason, setSubReason] = useState('');
+  const [savingSub, setSavingSub] = useState(false);
+
   // Create credential form
   const [showAddCred, setShowAddCred] = useState(false);
   const [cName, setCName] = useState('');
@@ -113,6 +135,13 @@ export default function PlatformOrgDetailPage() {
       const orgRes = await apiRequest<OrgDetailDto>(`/platform/organizations/${params.id}`, { token });
       setOrg(orgRes);
       setNextStatus(orgRes.status);
+      setNextPlanCode((orgRes.planCode as 'STARTER' | 'GROWTH' | 'CHAIN' | 'ENTERPRISE') || 'STARTER');
+      setNextSubStatus(
+        (['TRIALING', 'ACTIVE', 'PAST_DUE', 'CANCELED'].includes(orgRes.subscriptionStatus)
+          ? orgRes.subscriptionStatus
+          : 'ACTIVE') as 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED',
+      );
+      setNextTrialEndsAt(orgRes.trialEndsAt ? orgRes.trialEndsAt.slice(0, 10) : '');
       if (orgRes.branches[0] && !cBranchId) setCBranchId(orgRes.branches[0].id);
 
       if (canModify) {
@@ -158,6 +187,33 @@ export default function PlatformOrgDetailPage() {
       setError(err instanceof ApiClientError ? err.message : 'Failed to update status');
     } finally {
       setUpdating(false);
+    }
+  };
+
+  const onUpdateSubscription = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !org) return;
+    setSavingSub(true);
+    setError(null);
+    setStatusMsg(null);
+    try {
+      await apiRequest(`/platform/organizations/${org.id}/subscription`, {
+        method: 'PATCH',
+        token,
+        body: {
+          planCode: nextPlanCode,
+          subscriptionStatus: nextSubStatus,
+          trialEndsAt: nextTrialEndsAt ? new Date(`${nextTrialEndsAt}T23:59:59.000Z`).toISOString() : null,
+          reason: subReason,
+        },
+      });
+      setSubReason('');
+      setStatusMsg(`Subscription updated to ${nextPlanCode} (${nextSubStatus}).`);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Failed to update subscription');
+    } finally {
+      setSavingSub(false);
     }
   };
 
@@ -328,7 +384,7 @@ export default function PlatformOrgDetailPage() {
           <Shield className="h-3.5 w-3.5" /> Role Matrix ({roles.length})
         </Button>
         <Button size="sm" variant={tab === 'subscription' ? 'primary' : 'outline'} onClick={() => setTab('subscription')}>
-          Status &amp; Suspension
+          Subscription &amp; Status
         </Button>
       </div>
 
@@ -499,26 +555,113 @@ export default function PlatformOrgDetailPage() {
       ) : null}
 
       {tab === 'subscription' && canModify ? (
-        <Card className="max-w-lg space-y-3">
-          <h2 className="text-base font-semibold">Organization Activation / Suspension</h2>
-          <p className="text-xs text-slate-500">Suspending blocks all logins for this pharmacy immediately without deleting any data.</p>
-          <form onSubmit={onUpdateStatus} className="space-y-3">
-            <Select value={nextStatus} onChange={(e) => setNextStatus(e.target.value)}>
-              <option value="ACTIVE">ACTIVE</option>
-              <option value="TRIAL">TRIAL</option>
-              <option value="SUSPENDED">SUSPENDED</option>
-            </Select>
-            <Input
-              required
-              placeholder="Audit reason for status change (min 3 chars)"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-            <Button type="submit" disabled={updating} variant={nextStatus === 'SUSPENDED' ? 'danger' : 'primary'}>
-              {updating ? 'Saving...' : 'Update Organization Status'}
-            </Button>
-          </form>
-        </Card>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card className="space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold">Subscription Plan &amp; Trial</h2>
+                <p className="text-xs text-slate-500">
+                  Manage this pharmacy&apos;s plan tier, billing state, and trial expiry. Changes are audited.
+                </p>
+              </div>
+              <Badge tone="info">{org.planCode}</Badge>
+            </div>
+
+            {org.planLimits ? (
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-900/50">
+                <div className="mb-2 flex items-center justify-between font-medium">
+                  <span>Current Usage vs {org.planLimits.label} Plan</span>
+                  <span className="text-slate-500">
+                    {org.planLimits.monthlyPriceInr !== null ? `₹${org.planLimits.monthlyPriceInr}/mo` : 'Custom pricing'}
+                  </span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div>
+                    Staff Logins: <span className="font-semibold">{org.employeeCount} / {org.planLimits.maxUsers ?? '∞'}</span>
+                  </div>
+                  <div>
+                    Branches: <span className="font-semibold">{org.branchCount} / {org.planLimits.maxBranches ?? '∞'}</span>
+                  </div>
+                </div>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  <Badge tone={org.planLimits.ocrEnabled ? 'success' : 'neutral'}>
+                    OCR: {org.planLimits.ocrEnabled ? 'Included' : 'Locked'}
+                  </Badge>
+                  <Badge tone={org.planLimits.aiAssistantEnabled ? 'success' : 'neutral'}>
+                    AI: {org.planLimits.aiAssistantEnabled ? 'Included' : 'Locked'}
+                  </Badge>
+                  <Badge tone={org.planLimits.multiBranchEnabled ? 'success' : 'neutral'}>
+                    Multi-Branch: {org.planLimits.multiBranchEnabled ? 'Included' : 'Locked'}
+                  </Badge>
+                  <Badge tone={org.planLimits.customOverridesEnabled ? 'success' : 'neutral'}>
+                    Custom Overrides: {org.planLimits.customOverridesEnabled ? 'Included' : 'Locked'}
+                  </Badge>
+                </div>
+              </div>
+            ) : null}
+
+            <form onSubmit={onUpdateSubscription} className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Plan Tier</label>
+                  <Select value={nextPlanCode} onChange={(e) => setNextPlanCode(e.target.value as 'STARTER' | 'GROWTH' | 'CHAIN' | 'ENTERPRISE')}>
+                    <option value="STARTER">Starter (₹499/mo · 1 branch · 3 users)</option>
+                    <option value="GROWTH">Growth (₹999/mo · 3 branches · 15 users)</option>
+                    <option value="CHAIN">Chain (₹2,499/mo · 15 branches · Unlimited users)</option>
+                    <option value="ENTERPRISE">Enterprise (Custom · Unlimited)</option>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Billing State</label>
+                  <Select value={nextSubStatus} onChange={(e) => setNextSubStatus(e.target.value as 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED')}>
+                    <option value="TRIALING">TRIALING</option>
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="PAST_DUE">PAST_DUE</option>
+                    <option value="CANCELED">CANCELED</option>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Trial Ends At (optional)</label>
+                <Input type="date" value={nextTrialEndsAt} onChange={(e) => setNextTrialEndsAt(e.target.value)} />
+              </div>
+              <Input
+                required
+                placeholder="Audit reason for plan/subscription change (min 3 chars)"
+                value={subReason}
+                onChange={(e) => setSubReason(e.target.value)}
+              />
+              <Button type="submit" disabled={savingSub}>
+                {savingSub ? 'Saving...' : 'Save Subscription Plan'}
+              </Button>
+            </form>
+
+            <p className="text-[11px] text-slate-500">
+              Pilot mode: subscriptions are updated manually here (UPI / bank transfer). Automated Razorpay AutoPay webhooks will connect to this same organization record once Rushimuni Technologies is registered.
+            </p>
+          </Card>
+
+          <Card className="space-y-3 self-start">
+            <h2 className="text-base font-semibold">Organization Activation / Suspension</h2>
+            <p className="text-xs text-slate-500">Suspending blocks all logins for this pharmacy immediately without deleting any data.</p>
+            <form onSubmit={onUpdateStatus} className="space-y-3">
+              <Select value={nextStatus} onChange={(e) => setNextStatus(e.target.value)}>
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="TRIAL">TRIAL</option>
+                <option value="SUSPENDED">SUSPENDED</option>
+              </Select>
+              <Input
+                required
+                placeholder="Audit reason for status change (min 3 chars)"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+              <Button type="submit" disabled={updating} variant={nextStatus === 'SUSPENDED' ? 'danger' : 'primary'}>
+                {updating ? 'Saving...' : 'Update Organization Status'}
+              </Button>
+            </form>
+          </Card>
+        </div>
       ) : null}
 
       {/* Custom Per-Credential Permission Override Modal */}

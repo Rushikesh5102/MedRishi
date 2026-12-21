@@ -32,6 +32,48 @@ export class CatalogService {
     return {
       providers: [
         {
+          id: 'OPENFDA',
+          name: 'U.S. OpenFDA Drug NDC API (CC0 Public Domain)',
+          status: 'LIVE',
+          notes: 'Free, no API key required. Pulls real NDC brand/generic products, active ingredients, strengths & routes into review queue.',
+        },
+        {
+          id: 'RXNORM',
+          name: 'NIH NLM RxNorm / RxNav REST API (Public Domain)',
+          status: 'LIVE',
+          notes: 'Free, no API key required. Pulls standardized RxCUI clinical drug names & strengths for global formulation matching.',
+        },
+        {
+          id: 'DAILYMED',
+          name: 'NIH NLM DailyMed SPL Label API (Public Domain)',
+          status: 'LIVE',
+          notes: 'Free, no API key required. Pulls Structured Product Labels (SPL) with labeler attribution URLs.',
+        },
+        {
+          id: 'PUBCHEM',
+          name: 'NCBI PubChem PUG REST API (Public Domain)',
+          status: 'LIVE',
+          notes: 'Free, no API key required. Pulls chemical compound CIDs, IUPAC names, molecular formulas & weights.',
+        },
+        {
+          id: 'JAN_AUSHADHI',
+          name: 'Jan Aushadhi (PMBJP) Public Dataset Importer',
+          status: 'READY',
+          notes: 'Bulk CSV/JSON import for Indian public generic medicine lists with full curator verification.',
+        },
+        {
+          id: 'CDSCO_NPPA_CURATION',
+          name: 'CDSCO / NPPA / NLEM Official Ingestion & Curation Queue',
+          status: 'READY',
+          notes: 'Accepts structured official Indian records and bulk CSV/JSON imports for human curator verification.',
+        },
+        {
+          id: 'OPENSOURCE_DATASET',
+          name: 'Open-License Dataset Importer (CSV / JSON)',
+          status: 'READY',
+          notes: 'Import any legitimately licensed open-source medicine dataset with source URL & license provenance.',
+        },
+        {
           id: 'DRUGSETU',
           name: 'DrugSetu Commercial Indian Drug API',
           status: drugSetuConfigured ? 'CONFIGURED' : 'NOT_CONFIGURED',
@@ -46,12 +88,6 @@ export class CatalogService {
           notes: mimsConfigured
             ? 'Clinical DDI/allergy API configured.'
             : 'Optional commercial clinical screening add-on (requires B2B licensing).',
-        },
-        {
-          id: 'CDSCO_NPPA_CURATION',
-          name: 'CDSCO / NPPA / NLEM Official Ingestion & Curation Queue',
-          status: 'READY',
-          notes: 'Accepts structured official records for human curator verification.',
         },
       ],
     };
@@ -132,6 +168,66 @@ export class CatalogService {
       }
       throw err;
     }
+  }
+
+  async getCatalogStats() {
+    const [
+      products,
+      packs,
+      formulations,
+      ingredients,
+      manufacturers,
+      nlemPacks,
+      bannedProducts,
+      candidatesByStatus,
+      sources,
+      schedules,
+      dosageForms,
+      categories,
+      sampleManufacturers,
+    ] = await Promise.all([
+      this.prisma.client.medicineProduct.count(),
+      this.prisma.client.medicinePack.count(),
+      this.prisma.client.genericFormulation.count(),
+      this.prisma.client.activeIngredient.count(),
+      this.prisma.client.manufacturer.count(),
+      this.prisma.client.medicinePack.count({ where: { isNlemScheduled: true } }),
+      this.prisma.client.medicineProduct.count({ where: { isBanned: true } }),
+      this.prisma.client.ingestionCandidate.groupBy({ by: ['status'], _count: true }),
+      this.prisma.client.sourceProvenance.groupBy({ by: ['sourceName'], _count: true }),
+      this.prisma.client.medicineProduct.groupBy({ by: ['scheduleClass'], _count: true }),
+      this.prisma.client.genericFormulation.groupBy({ by: ['dosageForm'], _count: true }),
+      this.prisma.client.activeIngredient.groupBy({
+        by: ['therapeuticClass'],
+        where: { therapeuticClass: { not: null } },
+        _count: true,
+      }),
+      this.prisma.client.manufacturer.findMany({
+        select: { legalName: true },
+        orderBy: { legalName: 'asc' },
+        take: 15,
+      }),
+    ]);
+
+    return {
+      products,
+      packs,
+      formulations,
+      ingredients,
+      manufacturers,
+      categoriesCount: categories.length,
+      nlemPacks,
+      bannedProducts,
+      candidatesByStatus: candidatesByStatus.map((c) => ({ status: c.status, count: c._count })),
+      sources: sources.map((s) => ({ sourceName: s.sourceName, count: s._count })),
+      schedules: schedules.map((s) => ({ scheduleClass: s.scheduleClass, count: s._count })),
+      dosageForms: dosageForms.map((d) => ({ dosageForm: d.dosageForm, count: d._count })),
+      topCategories: categories
+        .map((c) => ({ name: c.therapeuticClass ?? 'Uncategorized', count: c._count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 12),
+      sampleManufacturers: sampleManufacturers.map((m) => m.legalName),
+    };
   }
 
   async listCandidates(status?: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED') {

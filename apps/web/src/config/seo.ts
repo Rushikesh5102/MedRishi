@@ -27,6 +27,7 @@ export const SEO_CONFIG = {
   publicIndexableRoutes: [
     { path: '/', changeFrequency: 'weekly' as const, priority: 1.0 },
     { path: '/public', changeFrequency: 'daily' as const, priority: 0.95 },
+    { path: '/public/about', changeFrequency: 'monthly' as const, priority: 0.85 },
     { path: '/public/conditions', changeFrequency: 'weekly' as const, priority: 0.8 },
     { path: '/public/safety-notices', changeFrequency: 'daily' as const, priority: 0.85 },
     { path: '/public/pricing', changeFrequency: 'monthly' as const, priority: 0.8 },

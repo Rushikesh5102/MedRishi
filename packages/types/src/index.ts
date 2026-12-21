@@ -200,7 +200,19 @@ export interface PosBranchSnapshot {
 
 export type CatalogVerificationStatus = 'VERIFIED' | 'PENDING_REVIEW' | 'DISPUTED' | 'DEPRECATED';
 
-export type CatalogSourceName = 'CDSCO' | 'NPPA' | 'NLEM' | 'DRUGSETU' | 'MIMS' | 'MANUAL_CURATION';
+export type CatalogSourceName =
+  | 'CDSCO'
+  | 'NPPA'
+  | 'NLEM'
+  | 'DRUGSETU'
+  | 'MIMS'
+  | 'MANUAL_CURATION'
+  | 'OPENFDA'
+  | 'RXNORM'
+  | 'DAILYMED'
+  | 'PUBCHEM'
+  | 'JAN_AUSHADHI'
+  | 'OPENSOURCE_DATASET';
 
 export type ReleaseCharacteristic = 'IR' | 'SR' | 'XR' | 'ER' | 'DR' | 'MD' | 'CR';
 

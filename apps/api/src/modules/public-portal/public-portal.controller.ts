@@ -43,4 +43,9 @@ export class PublicPortalController {
   getSafetyNotices() {
     return this.publicPortal.getSafetyNotices();
   }
+
+  @Get('catalog/stats')
+  getCatalogStats() {
+    return this.publicPortal.getCatalogStats();
+  }
 }

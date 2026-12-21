@@ -17,6 +17,7 @@ import type { TenantSessionProfile } from '@medrishi/types';
 import { Badge, Button, ErrorState, Input } from '@medrishi/ui';
 import { ApiClientError, apiRequest } from '@/lib/api';
 import { BRANDING } from '@/config/branding';
+import { WELCOME_FLAG_KEY } from './welcome-overlay';
 
 const PLATFORM_TOKEN_KEY = 'medrishi_platform_access_token';
 const TENANT_TOKEN_KEY = 'medrishi_tenant_access_token';
@@ -59,6 +60,7 @@ export function UnifiedLogin({
         window.sessionStorage.removeItem(TENANT_TOKEN_KEY);
         window.sessionStorage.removeItem(TENANT_BRANCH_KEY);
         window.sessionStorage.setItem(PLATFORM_TOKEN_KEY, plat.accessToken);
+        window.sessionStorage.setItem(WELCOME_FLAG_KEY, '1');
         router.push('/platform/dashboard');
         return;
       } catch (err) {
@@ -97,6 +99,7 @@ export function UnifiedLogin({
         if (firstBranch) {
           window.sessionStorage.setItem(TENANT_BRANCH_KEY, firstBranch);
         }
+        window.sessionStorage.setItem(WELCOME_FLAG_KEY, '1');
         router.push('/app/dashboard');
         return;
       } catch (err) {

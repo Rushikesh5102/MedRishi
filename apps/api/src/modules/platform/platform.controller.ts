@@ -78,6 +78,13 @@ const updatePlatformUserRoleStatusSchema = z.object({
   status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
 });
 
+const updateOrganizationSubscriptionSchema = z.object({
+  planCode: z.enum(['STARTER', 'GROWTH', 'CHAIN', 'ENTERPRISE']),
+  subscriptionStatus: z.enum(['TRIALING', 'ACTIVE', 'PAST_DUE', 'CANCELED']),
+  trialEndsAt: z.string().nullable().optional(),
+  reason: z.string().trim().min(3).max(300),
+});
+
 @Controller('platform')
 export class PlatformController {
   constructor(
@@ -200,6 +207,18 @@ export class PlatformController {
     @Req() req: PlatformRequest,
   ) {
     return this.controlService.updateOrganizationStatus(id, body, req.platformUser!.sub, this.extractMeta(req));
+  }
+
+  @Patch('organizations/:id/subscription')
+  @UseGuards(PlatformJwtGuard, PlatformRoleGuard)
+  @RequirePlatformRoles('SUPER_ADMIN', 'PLATFORM_ENGINEER')
+  updateOrganizationSubscription(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateOrganizationSubscriptionSchema))
+    body: z.infer<typeof updateOrganizationSubscriptionSchema>,
+    @Req() req: PlatformRequest,
+  ) {
+    return this.controlService.updateOrganizationSubscription(id, body, req.platformUser!.sub, this.extractMeta(req));
   }
 
   @Get('organizations/:id/roles')

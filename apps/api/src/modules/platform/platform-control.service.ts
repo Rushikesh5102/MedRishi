@@ -1,4 +1,10 @@
-import { ConflictException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   DEFAULT_CHART_OF_ACCOUNTS,
   DEFAULT_PHARMACY_ROLES,
@@ -43,6 +49,70 @@ interface BranchMetaRow {
   is_active: boolean;
   created_at: Date;
 }
+
+export interface PlanLimits {
+  planCode: 'STARTER' | 'GROWTH' | 'CHAIN' | 'ENTERPRISE';
+  label: string;
+  monthlyPriceInr: number | null;
+  annualPriceInr: number | null;
+  maxBranches: number | null;
+  maxUsers: number | null;
+  ocrEnabled: boolean;
+  aiAssistantEnabled: boolean;
+  multiBranchEnabled: boolean;
+  customOverridesEnabled: boolean;
+}
+
+export const PLAN_LIMITS: Record<PlanLimits['planCode'], PlanLimits> = {
+  STARTER: {
+    planCode: 'STARTER',
+    label: 'Starter',
+    monthlyPriceInr: 499,
+    annualPriceInr: 4999,
+    maxBranches: 1,
+    maxUsers: 3,
+    ocrEnabled: false,
+    aiAssistantEnabled: false,
+    multiBranchEnabled: false,
+    customOverridesEnabled: false,
+  },
+  GROWTH: {
+    planCode: 'GROWTH',
+    label: 'Growth',
+    monthlyPriceInr: 999,
+    annualPriceInr: 9999,
+    maxBranches: 3,
+    maxUsers: 15,
+    ocrEnabled: true,
+    aiAssistantEnabled: true,
+    multiBranchEnabled: true,
+    customOverridesEnabled: false,
+  },
+  CHAIN: {
+    planCode: 'CHAIN',
+    label: 'Chain',
+    monthlyPriceInr: 2499,
+    annualPriceInr: 24999,
+    maxBranches: 15,
+    maxUsers: null,
+    ocrEnabled: true,
+    aiAssistantEnabled: true,
+    multiBranchEnabled: true,
+    customOverridesEnabled: true,
+  },
+  ENTERPRISE: {
+    planCode: 'ENTERPRISE',
+    label: 'Enterprise',
+    monthlyPriceInr: null,
+    annualPriceInr: null,
+    maxBranches: null,
+    maxUsers: null,
+    ocrEnabled: true,
+    aiAssistantEnabled: true,
+    multiBranchEnabled: true,
+    customOverridesEnabled: true,
+  },
+};
 
 @Injectable()
 export class PlatformControlService {
@@ -151,6 +221,9 @@ export class PlatformControlService {
       SELECT * FROM platform.list_organization_branches_meta(${orgId}::uuid)
     `;
 
+    const planLimits =
+      PLAN_LIMITS[org.plan_code as PlanLimits['planCode']] ?? PLAN_LIMITS.STARTER;
+
     return {
       id: org.id,
       name: org.name,
@@ -159,6 +232,7 @@ export class PlatformControlService {
       pan: org.pan,
       status: org.status,
       planCode: org.plan_code,
+      planLimits,
       gstAatoTier: org.gst_aato_tier,
       subscriptionStatus: org.subscription_status,
       trialEndsAt: org.trial_ends_at?.toISOString() ?? null,
@@ -353,6 +427,78 @@ export class PlatformControlService {
     };
   }
 
+  async updateOrganizationSubscription(
+    orgId: string,
+    input: {
+      planCode: 'STARTER' | 'GROWTH' | 'CHAIN' | 'ENTERPRISE';
+      subscriptionStatus: 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED';
+      trialEndsAt?: string | null;
+      reason: string;
+    },
+    actorUserId: string,
+    meta: RequestMeta,
+  ) {
+    const parsedTrialEnd =
+      input.trialEndsAt === undefined
+        ? undefined
+        : input.trialEndsAt === null || input.trialEndsAt === ''
+          ? null
+          : new Date(input.trialEndsAt);
+
+    if (parsedTrialEnd instanceof Date && Number.isNaN(parsedTrialEnd.getTime())) {
+      throw new BadRequestException({ code: 'INVALID_TRIAL_DATE', message: 'Invalid trial end date' });
+    }
+
+    const updated = await this.prisma.withTenant(orgId, async (tx) => {
+      const existing = await tx.organization.findUnique({ where: { id: orgId } });
+      if (!existing) {
+        throw new NotFoundException({ code: 'ORGANIZATION_NOT_FOUND', message: 'Organization not found' });
+      }
+      return tx.organization.update({
+        where: { id: orgId },
+        data: {
+          planCode: input.planCode,
+          subscriptionStatus: input.subscriptionStatus,
+          ...(parsedTrialEnd !== undefined ? { trialEndsAt: parsedTrialEnd } : {}),
+        },
+        select: {
+          id: true,
+          planCode: true,
+          subscriptionStatus: true,
+          trialEndsAt: true,
+          updatedAt: true,
+        },
+      });
+    });
+
+    await this.audit.record({
+      actorDomain: 'PLATFORM',
+      actorUserId,
+      organizationId: orgId,
+      action: 'PLATFORM_ORGANIZATION_SUBSCRIPTION_UPDATED',
+      resourceType: 'organization',
+      resourceId: orgId,
+      correlationId: meta.correlationId,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      metadata: {
+        planCode: input.planCode,
+        subscriptionStatus: input.subscriptionStatus,
+        trialEndsAt: updated.trialEndsAt?.toISOString() ?? null,
+        reason: input.reason,
+      },
+    });
+
+    return {
+      id: updated.id,
+      planCode: updated.planCode,
+      planLimits: PLAN_LIMITS[updated.planCode as PlanLimits['planCode']] ?? PLAN_LIMITS.STARTER,
+      subscriptionStatus: updated.subscriptionStatus,
+      trialEndsAt: updated.trialEndsAt?.toISOString() ?? null,
+      updatedAt: updated.updatedAt.toISOString(),
+    };
+  }
+
   async listPlatformUsers() {
     const users = await this.prisma.client.platformUser.findMany({
       orderBy: { createdAt: 'desc' },
@@ -543,6 +689,23 @@ export class PlatformControlService {
     const userId = generateUuidV7();
 
     await this.prisma.withTenant(orgId, async (tx) => {
+      const org = await tx.organization.findUnique({
+        where: { id: orgId },
+        select: { planCode: true },
+      });
+      if (!org) {
+        throw new NotFoundException({ code: 'ORGANIZATION_NOT_FOUND', message: 'Organization not found' });
+      }
+      const limits = PLAN_LIMITS[org.planCode as PlanLimits['planCode']] ?? PLAN_LIMITS.STARTER;
+      if (limits.maxUsers !== null) {
+        const currentUserCount = await tx.tenantUser.count({ where: { organizationId: orgId } });
+        if (currentUserCount >= limits.maxUsers) {
+          throw new ForbiddenException({
+            code: 'PLAN_USER_LIMIT_REACHED',
+            message: `${limits.label} plan allows up to ${limits.maxUsers} staff credential(s). Upgrade the organization plan in Subscription & Status to add more.`,
+          });
+        }
+      }
       const role = await tx.role.findFirst({ where: { id: input.roleId, organizationId: orgId } });
       if (!role) {
         throw new NotFoundException({ code: 'ROLE_NOT_FOUND', message: 'Role not found in this organization' });
