@@ -64,13 +64,23 @@ Status legend:
 
 ## 3. Open-Source & Public Medicine Data Policy
 
-MedRishi integrates **legitimately licensed public-domain and open datasets** into its `IngestionCandidate` staging queue:
+MedRishi integrates **legitimately licensed public-domain and open datasets** into its catalog (with **zero stale prices imported** from community CSV dumps — pharmacy billing always uses the real printed-strip Batch MRP entered at GRN):
 
-1. **OpenFDA Drug NDC API** (`https://api.fda.gov/drug/ndc.json`) — U.S. public domain (CC0), no key required.
-2. **NIH NLM RxNorm / RxNav REST API** (`https://rxnav.nlm.nih.gov/REST/`) — Public domain, no key required.
-3. **NIH NLM DailyMed SPL API** (`https://dailymed.nlm.nih.gov/dailymed/services/v2/`) — Public domain, no key required.
-4. **NCBI PubChem PUG REST API** (`https://pubchem.ncbi.nlm.nih.gov/rest/pug/`) — Public domain, no key required.
-5. **Indian Official Public Lists** (Jan Aushadhi / PMBJP, NLEM, CDSCO, NPPA) — Supported via bulk CSV/JSON importer (`POST /platform/catalog/bulk-import`).
-6. **Any Open-License Dataset** — Supported via `OPENSOURCE_DATASET` with required source attribution URL & human curator approval.
+### Active / Loaded Today
+1. **`junioralive/Indian-Medicine-Dataset` (MIT License)** — **242,350 active Indian brands**, 7,710 companies, exact salt compositions, usage summaries & side effects (discontinued skipped; prices excluded; credited in `THIRD_PARTY_NOTICES.md`).
+2. **OpenFDA Drug NDC API** (`https://api.fda.gov/drug/ndc.json`) — U.S. public domain (CC0), no key required (127 sample rows currently loaded; optional cleanup to 100% India-only queued).
+3. **NIH NLM RxNorm / RxNav REST API** (`https://rxnav.nlm.nih.gov/REST/`) — Public domain chemical/RxCUI reference, no key required.
+4. **NIH NLM DailyMed SPL API** (`https://dailymed.nlm.nih.gov/dailymed/services/v2/`) — Public domain SPL reference, no key required.
+5. **NCBI PubChem PUG REST API** (`https://pubchem.ncbi.nlm.nih.gov/rest/pug/`) — Public domain compound CID/formula/weight reference, no key required.
 
-**Safety Rule:** No external API or AI model may bypass the `PENDING_REVIEW` queue or publish directly into the verified public or pharmacy catalog without human curator approval (`CATALOG_CURATOR` or `SUPER_ADMIN`).
+### Queued for Later (India-First Data Expansions)
+1. **Jan Aushadhi (PMBJP) Basket** (~2,400+ official govt. generic medicines with PMBJP codes) — match official affordable Indian generic equivalents inside **Find Similar Medicines**.
+2. **NLEM 2022 (Official Govt. PDF)** (`nhsrcindia.org` / `nppa.gov.in`) — tag verified `isNlemScheduled = true` flags on matching Indian essential salts.
+3. **CDSCO Banned FDC Notifications** (`cdsco.gov.in`, Section 26A gazettes) — accurately flag prohibited combinations with official gazette references.
+4. **ICD-11 / WHO Condition Ontology + ICMR STWs** — expand educational disease-to-medicine-category reference guides.
+5. **Remove 127 US OpenFDA Retail Product Rows** (optional) — keep searchable brand list 100% Indian.
+6. **WHO ATC Classification & PubMed Literature Citations** — cleaner therapeutic-class grouping and evidence links.
+7. **ABDM Drug Registry** (`drugregistry.abdm.gov.in`, post-registration) — official NHA canonical Indian drug IDs.
+8. **Google Cloud Storage (`asia-south1` Mumbai for DPDP India data residency)** — prescriptions, OCR invoices, generated reports, encrypted `.dump.enc` backups, and raw CSV/JSON archives (keeping PostgreSQL/Supabase for live searchable data).
+
+**Safety Rule:** No external API or AI model may bypass human curation when publishing new unverified records, and community CSV prices are never used as live billing prices.
