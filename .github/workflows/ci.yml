@@ -9,6 +9,15 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_OWNER_URL: postgresql://medrishi_owner:ci_owner_password@127.0.0.1:5432/medrishi?schema=public
+      DATABASE_URL: postgresql://medrishi_app:ci_app_password@127.0.0.1:5432/medrishi?schema=public
+      REDIS_URL: redis://127.0.0.1:6379
+      PLATFORM_JWT_ACCESS_SECRET: ci-platform-access-secret-minimum-32-chars-long
+      PLATFORM_JWT_REFRESH_SECRET: ci-platform-refresh-secret-minimum-32-chars-long
+      TENANT_JWT_ACCESS_SECRET: ci-tenant-access-secret-minimum-32-chars-long
+      TENANT_JWT_REFRESH_SECRET: ci-tenant-refresh-secret-minimum-32-chars-long
+      FIELD_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -16,6 +25,8 @@ jobs:
           POSTGRES_USER: medrishi_owner
           POSTGRES_PASSWORD: ci_owner_password
           POSTGRES_DB: medrishi
+          POSTGRES_APP_USER: medrishi_app
+          POSTGRES_APP_PASSWORD: ci_app_password
         ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready
@@ -29,13 +40,31 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 12
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'pnpm'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @medrishi/db db:generate
+      - run: pnpm --filter @medrishi/db exec prisma validate
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Initialize DB schemas, migrations, RLS & seed
+        run: |
+          PGPASSWORD=ci_owner_password psql -h 127.0.0.1 -U medrishi_owner -d medrishi -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pgcrypto; CREATE SCHEMA IF NOT EXISTS platform; CREATE SCHEMA IF NOT EXISTS catalog; CREATE SCHEMA IF NOT EXISTS tenant; CREATE SCHEMA IF NOT EXISTS audit; DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='medrishi_app') THEN CREATE ROLE medrishi_app LOGIN PASSWORD 'ci_app_password' NOBYPASSRLS; END IF; END \$\$;"
+          pnpm --filter @medrishi/db db:migrate:deploy
+          pnpm --filter @medrishi/db db:apply-rls
+          pnpm --filter @medrishi/db db:seed
+      - run: pnpm test:integration
+      - name: Python migration-worker tests
+        working-directory: services/migration-worker
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pytest tests -v
+      - name: Dependency audit (fail on critical)
+        run: pnpm audit --audit-level=critical

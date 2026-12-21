@@ -11,17 +11,19 @@ export class PublicPortalService {
   async searchMedicines(query = '', type: 'all' | 'brand' | 'salt' | 'manufacturer' | 'barcode' = 'all') {
     const q = query.trim();
 
+    const verifiedFilter = { product: { verificationStatus: 'VERIFIED' as const } };
     const packs = await this.prisma.client.medicinePack.findMany({
       where: q
         ? type === 'barcode'
-          ? { gtinBarcode: { equals: q, mode: 'insensitive' } }
+          ? { ...verifiedFilter, gtinBarcode: { equals: q, mode: 'insensitive' } }
           : type === 'brand'
-            ? { product: { brandName: { contains: q, mode: 'insensitive' } } }
+            ? { product: { verificationStatus: 'VERIFIED', brandName: { contains: q, mode: 'insensitive' } } }
             : type === 'manufacturer'
-              ? { product: { manufacturer: { legalName: { contains: q, mode: 'insensitive' } } } }
+              ? { product: { verificationStatus: 'VERIFIED', manufacturer: { legalName: { contains: q, mode: 'insensitive' } } } }
               : type === 'salt'
-                ? { product: { formulation: { compositionSummary: { contains: q, mode: 'insensitive' } } } }
+                ? { product: { verificationStatus: 'VERIFIED', formulation: { compositionSummary: { contains: q, mode: 'insensitive' } } } }
                 : {
+                    ...verifiedFilter,
                     OR: [
                       { gtinBarcode: { equals: q, mode: 'insensitive' } },
                       { product: { brandName: { contains: q, mode: 'insensitive' } } },
@@ -29,7 +31,7 @@ export class PublicPortalService {
                       { product: { manufacturer: { legalName: { contains: q, mode: 'insensitive' } } } },
                     ],
                   }
-        : undefined,
+        : verifiedFilter,
       include: {
         product: {
           include: {
@@ -79,8 +81,8 @@ export class PublicPortalService {
   }
 
   async getPackDetail(packId: string) {
-    const p = await this.prisma.client.medicinePack.findUnique({
-      where: { id: packId },
+    const p = await this.prisma.client.medicinePack.findFirst({
+      where: { id: packId, product: { verificationStatus: 'VERIFIED' } },
       include: {
         product: {
           include: {

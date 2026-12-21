@@ -118,6 +118,12 @@ export class DocumentIntelligenceService {
       if (!item.matchedTenantMedicineId) {
         warnings.push(`Unknown medicine "${item.rawMedicineName}" — map or create SKU before posting GRN`);
       }
+      if (item.batchNumber === 'PENDING') {
+        warnings.push(`Missing batch number for "${item.rawMedicineName}" — verify physical strip/invoice before approval`);
+      }
+      if (item.expiryDate === '2028-12-31' && item.confidence < 0.9) {
+        warnings.push(`Missing/unverified expiry date for "${item.rawMedicineName}" — verify before approval`);
+      }
     }
 
     return this.prisma.withTenant(profile.organizationId, async (tx) => {

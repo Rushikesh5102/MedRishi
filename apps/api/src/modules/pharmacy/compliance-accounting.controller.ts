@@ -31,6 +31,12 @@ export class ComplianceAccountingController {
     return this.accounting.getTrialBalance(req.tenantProfile!.organizationId);
   }
 
+  @Get('accounting/financial-statements')
+  @RequirePermissions('reports.view')
+  getFinancialStatements(@Req() req: TenantRequest) {
+    return this.accounting.getFinancialStatements(req.tenantProfile!.organizationId);
+  }
+
   @Get('accounting/journals')
   @RequirePermissions('reports.view')
   listJournals(@Req() req: TenantRequest) {

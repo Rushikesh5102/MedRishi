@@ -37,11 +37,11 @@ describe('Phase 9 Security Hardening, CORS, Headers, Validation & Health Readine
     expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
     expect(res.headers['access-control-allow-origin']).toBe('http://localhost:3000');
 
-    // Disallowed origin must be rejected by CORS
+    // Disallowed origin must be rejected cleanly by CORS with 403 Forbidden
     const blocked = await request(app.getHttpServer())
       .get('/api/v1/health/live')
       .set('Origin', 'https://evil.example.com');
-    expect(blocked.status).toBe(500);
+    expect(blocked.status).toBe(403);
     expect(blocked.headers['access-control-allow-origin']).toBeUndefined();
   });
 

@@ -108,6 +108,67 @@ export class AccountingService {
     });
   }
 
+  async getFinancialStatements(organizationId: string) {
+    const tb = await this.getTrialBalance(organizationId);
+    const byType = (types: string[]) => tb.rows.filter((r) => types.includes(r.accountType));
+
+    const revenueRows = byType(['REVENUE', 'INCOME']).map((r) => ({
+      code: r.code,
+      name: r.name,
+      amount: roundMoney(r.totalCredit - r.totalDebit),
+    }));
+    const expenseRows = byType(['EXPENSE', 'COGS']).map((r) => ({
+      code: r.code,
+      name: r.name,
+      amount: roundMoney(r.totalDebit - r.totalCredit),
+    }));
+    const assetRows = byType(['ASSET']).map((r) => ({
+      code: r.code,
+      name: r.name,
+      amount: roundMoney(r.totalDebit - r.totalCredit),
+    }));
+    const liabilityRows = byType(['LIABILITY']).map((r) => ({
+      code: r.code,
+      name: r.name,
+      amount: roundMoney(r.totalCredit - r.totalDebit),
+    }));
+    const equityRows = byType(['EQUITY']).map((r) => ({
+      code: r.code,
+      name: r.name,
+      amount: roundMoney(r.totalCredit - r.totalDebit),
+    }));
+
+    const totalRevenue = roundMoney(revenueRows.reduce((s, r) => s + r.amount, 0));
+    const totalExpenses = roundMoney(expenseRows.reduce((s, r) => s + r.amount, 0));
+    const netProfit = roundMoney(totalRevenue - totalExpenses);
+
+    const totalAssets = roundMoney(assetRows.reduce((s, r) => s + r.amount, 0));
+    const totalLiabilities = roundMoney(liabilityRows.reduce((s, r) => s + r.amount, 0));
+    const totalEquityBeforeProfit = roundMoney(equityRows.reduce((s, r) => s + r.amount, 0));
+    const totalLiabilitiesAndEquity = roundMoney(totalLiabilities + totalEquityBeforeProfit + netProfit);
+
+    return {
+      profitAndLoss: {
+        revenue: revenueRows,
+        expenses: expenseRows,
+        totalRevenue,
+        totalExpenses,
+        netProfit,
+      },
+      balanceSheet: {
+        assets: assetRows,
+        liabilities: liabilityRows,
+        equity: equityRows,
+        retainedCurrentProfit: netProfit,
+        totalAssets,
+        totalLiabilities,
+        totalEquity: roundMoney(totalEquityBeforeProfit + netProfit),
+        totalLiabilitiesAndEquity,
+        balanced: Math.abs(totalAssets - totalLiabilitiesAndEquity) < 0.05,
+      },
+    };
+  }
+
   async listJournalEntries(organizationId: string, limit = 50) {
     return this.prisma.withTenant(organizationId, async (tx) => {
       const entries = await tx.journalEntry.findMany({

@@ -23,10 +23,11 @@
     "infra:down": "docker compose down"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "turbo": "^2.4.4",
     "typescript": "^5.8.2",
-    "vitest": "^3.1.1"
+    "vitest": "^4.1.12"
   }
 }

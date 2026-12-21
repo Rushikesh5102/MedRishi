@@ -64,6 +64,43 @@ export default function PharmacyPosPage() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [printableInvoice, setPrintableInvoice] = useState<PrintableInvoice | null>(null);
   const [recentInvoices, setRecentInvoices] = useState<PrintableInvoice[]>([]);
+  const [showQuickCustomer, setShowQuickCustomer] = useState(false);
+  const [qcName, setQcName] = useState('');
+  const [qcPhone, setQcPhone] = useState('');
+  const [qcConsent, setQcConsent] = useState(false);
+  const [qcSaving, setQcSaving] = useState(false);
+
+  const createQuickCustomer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !qcName.trim() || !/^[6-9]\d{9}$/.test(qcPhone.trim())) {
+      setError('Enter customer name and valid 10-digit Indian mobile number.');
+      return;
+    }
+    setQcSaving(true);
+    setError(null);
+    try {
+      await apiRequest('/app/customers', {
+        method: 'POST',
+        token,
+        body: {
+          fullName: qcName.trim(),
+          phone: qcPhone.trim(),
+          dpdpTransactionalConsent: qcConsent,
+          dpdpMarketingConsent: false,
+        },
+      });
+      setPatientName(qcName.trim());
+      setStatusMsg(`Customer "${qcName.trim()}" saved and selected on bill.`);
+      setQcName('');
+      setQcPhone('');
+      setQcConsent(false);
+      setShowQuickCustomer(false);
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Unable to create customer');
+    } finally {
+      setQcSaving(false);
+    }
+  };
 
   const refreshOutboxCount = useCallback(async () => {
     if (!activeBranchId) return;
@@ -455,11 +492,43 @@ export default function PharmacyPosPage() {
               Sync Outbox ({pendingOutboxCount})
             </Button>
           ) : null}
+          <Button size="sm" variant="outline" onClick={() => setShowQuickCustomer((v) => !v)}>
+            + Quick Customer
+          </Button>
           <Button size="sm" variant="outline" onClick={loadSnapshotAndRecent}>
             <RefreshCw className="h-3.5 w-3.5" /> Refresh Snapshot
           </Button>
         </div>
       </div>
+
+      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+        <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-slate-700 dark:bg-slate-900">F2</span> Search / Scan
+        <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-slate-700 dark:bg-slate-900">Enter</span> Add First Match
+        <span className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-slate-700 dark:bg-slate-900">FEFO</span> Earliest non-expired batch auto-selected
+      </div>
+
+      {showQuickCustomer ? (
+        <Card className="p-4">
+          <form onSubmit={createQuickCustomer} className="grid gap-3 sm:grid-cols-4 sm:items-end">
+            <div>
+              <label className="mb-1 block text-xs font-medium">Customer Name</label>
+              <Input required value={qcName} onChange={(e) => setQcName(e.target.value)} placeholder="Patient / Buyer Name" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Mobile (10 digits)</label>
+              <Input required maxLength={10} inputMode="numeric" value={qcPhone} onChange={(e) => setQcPhone(e.target.value)} placeholder="9876543210" />
+            </div>
+            <label className="flex items-center gap-2 pb-2 text-xs">
+              <input type="checkbox" checked={qcConsent} onChange={(e) => setQcConsent(e.target.checked)} />
+              DPDP Transactional Consent
+            </label>
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" disabled={qcSaving}>{qcSaving ? 'Saving...' : 'Save & Select'}</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setShowQuickCustomer(false)}>Cancel</Button>
+            </div>
+          </form>
+        </Card>
+      ) : null}
 
       {error ? <ErrorState message={error} /> : null}
       {statusMsg ? (

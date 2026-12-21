@@ -15,9 +15,11 @@ import {
   LayoutDashboard,
   LogOut,
   Mail,
+  Menu,
   Moon,
   Package,
   Pill,
+  Search,
   Shield,
   ShoppingCart,
   Sparkles,
@@ -27,11 +29,14 @@ import {
   Truck,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
 import type { PermissionKey, TenantSessionProfile } from '@medrishi/types';
 import { Badge, Button, LoadingState, Select } from '@medrishi/ui';
 import { apiRequest } from '@/lib/api';
 import { useTheme } from './theme-provider';
+import { BRANDING } from '@/config/branding';
+import { CommandPalette } from './command-palette';
 
 const TENANT_TOKEN_KEY = 'medrishi_tenant_access_token';
 const TENANT_BRANCH_KEY = 'medrishi_tenant_active_branch';
@@ -68,6 +73,19 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<TenantSessionProfile | null>(null);
   const [activeBranchId, setActiveBranchState] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const setActiveBranchId = useCallback((branchId: string) => {
     window.sessionStorage.setItem(TENANT_BRANCH_KEY, branchId);
@@ -230,11 +248,15 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
 
             <div className="pt-5">
               <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Upcoming Modules
+                External
               </div>
-              <div className="mt-2 space-y-1 px-3 text-xs text-slate-500">
-                <div className="flex justify-between py-0.5"><span>Public Portal</span><span>Phase 8</span></div>
-                <div className="flex justify-between py-0.5"><span>Hardening</span><span>Phase 9</span></div>
+              <div className="mt-1 space-y-0.5 px-1 text-xs">
+                <Link
+                  href="/public"
+                  className="block rounded-lg px-2 py-1.5 text-slate-500 hover:bg-slate-100 hover:text-teal-700 dark:hover:bg-slate-800"
+                >
+                  Open Public Medicine Portal ↗
+                </Link>
               </div>
             </div>
           </nav>
@@ -252,10 +274,76 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
           </div>
         </aside>
 
+        <CommandPalette
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          items={navItems
+            .filter((item) => !item.perm || hasPermission(item.perm))
+            .map((item) => ({ href: item.href, label: item.label, perm: item.perm }))}
+        />
+
+        {mobileMenuOpen ? (
+          <div className="fixed inset-0 z-40 flex md:hidden" role="dialog" aria-modal="true" aria-label="Mobile navigation">
+            <div className="fixed inset-0 bg-slate-950/50" onClick={() => setMobileMenuOpen(false)} />
+            <div className="relative z-10 flex w-64 flex-col bg-white p-3 shadow-xl dark:bg-slate-900">
+              <div className="mb-3 flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
+                <span className="truncate text-sm font-semibold">{profile.organizationName}</span>
+                <button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close menu" className="rounded p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <nav className="flex-1 space-y-0.5 overflow-y-auto">
+                {navItems
+                  .filter((item) => !item.perm || hasPermission(item.perm))
+                  .map((item) => {
+                    const Icon = item.icon;
+                    const active = pathname.startsWith(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium ${
+                          active
+                            ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300'
+                            : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+              </nav>
+            </div>
+          </div>
+        ) : null}
+
         <div className="flex flex-1 flex-col min-w-0">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3 dark:border-slate-800 dark:bg-slate-900 print:hidden">
-            <div className="flex items-center gap-3">
-              <span className="text-xs font-medium text-slate-500">Active Branch:</span>
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6 dark:border-slate-800 dark:bg-slate-900 print:hidden">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="md:hidden"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open navigation menu"
+              >
+                <Menu className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Open command palette"
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Jump...</span>
+                <kbd className="hidden rounded bg-slate-100 px-1 text-[10px] font-mono text-slate-500 sm:inline dark:bg-slate-800">
+                  Ctrl+K
+                </kbd>
+              </Button>
+              <span className="hidden text-xs font-medium text-slate-500 sm:inline">Active Branch:</span>
               <Select
                 aria-label="Branch selector"
                 className="h-9 w-64 text-xs"
@@ -282,6 +370,12 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
           </header>
 
           <main className="flex-1 p-6">{children}</main>
+          <footer className="border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>{BRANDING.fullAttribution}</span>
+              <span>{BRANDING.copyrightNotice}</span>
+            </div>
+          </footer>
         </div>
       </div>
     </TenantAuthContext.Provider>

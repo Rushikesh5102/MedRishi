@@ -154,3 +154,237 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
     </div>
   );
 }
+
+// ============================================================================
+// Reusable Theme-Aware & Reduced-Motion-Safe Loading Skeleton Library
+// ============================================================================
+
+export function Skeleton({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        'animate-pulse rounded-md bg-slate-200/80 motion-reduce:animate-none dark:bg-slate-800',
+        className,
+      )}
+    />
+  );
+}
+
+export function TextSkeleton({ lines = 2, className }: { lines?: number; className?: string }) {
+  return (
+    <div className={cn('space-y-2', className)} aria-hidden="true">
+      {Array.from({ length: lines }).map((_, i) => (
+        <Skeleton key={i} className={cn('h-3.5', i === lines - 1 && lines > 1 ? 'w-3/4' : 'w-full')} />
+      ))}
+    </div>
+  );
+}
+
+export function AvatarSkeleton({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
+  const sizes = { sm: 'h-7 w-7', md: 'h-9 w-9', lg: 'h-12 w-12' };
+  return <Skeleton className={cn('rounded-full', sizes[size])} />;
+}
+
+export function ButtonSkeleton({ className }: { className?: string }) {
+  return <Skeleton className={cn('h-9 w-28 rounded-lg', className)} />;
+}
+
+export function PageHeaderSkeleton() {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4" aria-hidden="true">
+      <div className="space-y-2">
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="h-4 w-80 max-w-full" />
+      </div>
+      <div className="flex gap-2">
+        <ButtonSkeleton />
+        <ButtonSkeleton />
+      </div>
+    </div>
+  );
+}
+
+export function StatCardSkeleton() {
+  return (
+    <Card className="space-y-2.5">
+      <Skeleton className="h-3.5 w-28" />
+      <Skeleton className="h-7 w-32" />
+      <Skeleton className="h-3 w-40" />
+    </Card>
+  );
+}
+
+export function CardSkeleton({ lines = 3, className }: { lines?: number; className?: string }) {
+  return (
+    <Card className={cn('space-y-3', className)}>
+      <Skeleton className="h-4 w-40" />
+      <TextSkeleton lines={lines} />
+    </Card>
+  );
+}
+
+export function TableRowSkeleton({ cols = 5 }: { cols?: number }) {
+  return (
+    <tr aria-hidden="true">
+      {Array.from({ length: cols }).map((_, i) => (
+        <td key={i} className="py-3 pr-4">
+          <Skeleton className={cn('h-3.5', i === 0 ? 'w-24' : 'w-full max-w-[140px]')} />
+        </td>
+      ))}
+    </tr>
+  );
+}
+
+export function TableSkeleton({ rows = 6, cols = 5 }: { rows?: number; cols?: number }) {
+  return (
+    <Card aria-busy="true" aria-label="Loading table data">
+      <div className="mb-4 flex items-center justify-between">
+        <Skeleton className="h-4 w-44" />
+        <Skeleton className="h-8 w-24 rounded-lg" />
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left">
+          <thead className="border-b border-slate-200 dark:border-slate-800">
+            <tr>
+              {Array.from({ length: cols }).map((_, i) => (
+                <th key={i} className="pb-2 pr-4">
+                  <Skeleton className="h-3 w-20" />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {Array.from({ length: rows }).map((_, i) => (
+              <TableRowSkeleton key={i} cols={cols} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+export function FormSkeleton({ fields = 4 }: { fields?: number }) {
+  return (
+    <Card className="space-y-4" aria-busy="true" aria-label="Loading form">
+      <Skeleton className="h-4 w-40" />
+      <div className="grid gap-3 md:grid-cols-2">
+        {Array.from({ length: fields }).map((_, i) => (
+          <div key={i} className="space-y-1.5">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-10 w-full rounded-lg" />
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-end gap-2">
+        <ButtonSkeleton />
+        <ButtonSkeleton />
+      </div>
+    </Card>
+  );
+}
+
+export function ChartSkeleton({ className }: { className?: string }) {
+  return (
+    <Card className={cn('space-y-4', className)} aria-busy="true" aria-label="Loading chart">
+      <Skeleton className="h-4 w-44" />
+      <div className="flex h-44 items-end gap-2 pt-4">
+        {[45, 70, 55, 85, 60, 92, 68, 76].map((pct, i) => (
+          <div
+            key={i}
+            style={{ height: `${pct}%` }}
+            className="flex-1 animate-pulse rounded-t bg-slate-200/80 motion-reduce:animate-none dark:bg-slate-800"
+          />
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+export function ListSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="space-y-2.5" aria-busy="true" aria-label="Loading list">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div
+          key={i}
+          className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2.5 dark:border-slate-800"
+        >
+          <div className="space-y-1.5">
+            <Skeleton className="h-3.5 w-36" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+          <Skeleton className="h-5 w-16 rounded-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SearchResultSkeleton({ cards = 4 }: { cards?: number }) {
+  return (
+    <div className="grid gap-4 md:grid-cols-2" aria-busy="true" aria-label="Loading search results">
+      {Array.from({ length: cards }).map((_, i) => (
+        <Card key={i} className="space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <Skeleton className="h-5 w-44" />
+            <Skeleton className="h-5 w-16 rounded-full" />
+          </div>
+          <Skeleton className="h-3.5 w-3/4" />
+          <div className="flex items-center justify-between pt-1">
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-4 w-20" />
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+export function DashboardSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard">
+      <PageHeaderSkeleton />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCardSkeleton />
+        <StatCardSkeleton />
+        <StatCardSkeleton />
+        <StatCardSkeleton />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <CardSkeleton lines={1} />
+        <CardSkeleton lines={1} />
+        <CardSkeleton lines={1} />
+        <CardSkeleton lines={1} />
+      </div>
+      <div className="grid gap-6 md:grid-cols-3">
+        <Card><ListSkeleton rows={4} /></Card>
+        <Card><ListSkeleton rows={4} /></Card>
+        <Card><ListSkeleton rows={4} /></Card>
+      </div>
+    </div>
+  );
+}
+
+export function ModalSkeleton() {
+  return (
+    <div className="space-y-4 p-4" aria-busy="true" aria-label="Loading dialog">
+      <Skeleton className="h-5 w-48" />
+      <TextSkeleton lines={3} />
+      <div className="flex justify-end gap-2">
+        <ButtonSkeleton />
+        <ButtonSkeleton />
+      </div>
+    </div>
+  );
+}
+
+export function SidebarSkeleton() {
+  return (
+    <div className="space-y-2 p-4" aria-hidden="true">
+      {Array.from({ length: 8 }).map((_, i) => (
+        <Skeleton key={i} className="h-8 w-full rounded-lg" />
+      ))}
+    </div>
+  );
+}

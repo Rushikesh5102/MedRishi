@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingState, Select } from '@medrishi/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Select, TableSkeleton } from '@medrishi/ui';
 import { ApiClientError, apiRequest } from '@/lib/api';
 import { useTenantAuth } from '@/components/pharmacy-shell';
 
@@ -45,13 +45,49 @@ interface TrialBalanceDto {
   totals: { debit: number; credit: number };
 }
 
+interface FinancialStatementsDto {
+  profitAndLoss: {
+    revenue: Array<{ code: string; name: string; amount: number }>;
+    expenses: Array<{ code: string; name: string; amount: number }>;
+    totalRevenue: number;
+    totalExpenses: number;
+    netProfit: number;
+  };
+  balanceSheet: {
+    assets: Array<{ code: string; name: string; amount: number }>;
+    liabilities: Array<{ code: string; name: string; amount: number }>;
+    equity: Array<{ code: string; name: string; amount: number }>;
+    retainedCurrentProfit: number;
+    totalAssets: number;
+    totalLiabilities: number;
+    totalEquity: number;
+    totalLiabilitiesAndEquity: number;
+    balanced: boolean;
+  };
+}
+
+interface JournalEntryDto {
+  id: string;
+  entryDate: string;
+  referenceType: string;
+  referenceId: string;
+  description: string;
+  lines: Array<{
+    debit: number;
+    credit: number;
+    account: { code: string; name: string };
+  }>;
+}
+
 export default function PharmacyAccountingCompliancePage() {
   const { token, activeBranchId, hasPermission } = useTenantAuth();
-  const [tab, setTab] = useState<'registers' | 'gst' | 'ledger'>('registers');
+  const [tab, setTab] = useState<'registers' | 'gst' | 'ledger' | 'journals' | 'statements'>('registers');
   const [regType, setRegType] = useState<'ALL' | 'SCHEDULE_H1' | 'SCHEDULE_X' | 'NDPS'>('ALL');
   const [registers, setRegisters] = useState<RegisterEntry[]>([]);
   const [gst, setGst] = useState<GstSummaryDto | null>(null);
   const [trial, setTrial] = useState<TrialBalanceDto | null>(null);
+  const [journals, setJournals] = useState<JournalEntryDto[]>([]);
+  const [statements, setStatements] = useState<FinancialStatementsDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,9 +96,11 @@ export default function PharmacyAccountingCompliancePage() {
     setLoading(true);
     setError(null);
     try {
-      const [gstRes, tbRes, regRes] = await Promise.all([
+      const [gstRes, tbRes, fsRes, jRes, regRes] = await Promise.all([
         apiRequest<GstSummaryDto>('/app/gst/summary', { token, branchId: activeBranchId }),
         apiRequest<TrialBalanceDto>('/app/accounting/trial-balance', { token }),
+        apiRequest<FinancialStatementsDto>('/app/accounting/financial-statements', { token }),
+        apiRequest<JournalEntryDto[]>('/app/accounting/journals', { token }),
         hasPermission('audit.view')
           ? apiRequest<RegisterEntry[]>(
               `/app/compliance/registers${regType === 'ALL' ? '' : `?type=${regType}`}`,
@@ -72,6 +110,8 @@ export default function PharmacyAccountingCompliancePage() {
       ]);
       setGst(gstRes);
       setTrial(tbRes);
+      setStatements(fsRes);
+      setJournals(jRes);
       setRegisters(regRes);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Failed to load compliance & accounting data');
@@ -120,15 +160,17 @@ export default function PharmacyAccountingCompliancePage() {
           <h1 className="text-2xl font-bold">GST, Accounting & Statutory Registers</h1>
           <p className="text-sm text-slate-500">Schedule H1/X/NDPS registers, GSTR-1/3B HSN summaries, and double-entry trial balance.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" variant={tab === 'registers' ? 'primary' : 'outline'} onClick={() => setTab('registers')}>Statutory Registers</Button>
           <Button size="sm" variant={tab === 'gst' ? 'primary' : 'outline'} onClick={() => setTab('gst')}>GST Summary</Button>
           <Button size="sm" variant={tab === 'ledger' ? 'primary' : 'outline'} onClick={() => setTab('ledger')}>Trial Balance</Button>
+          <Button size="sm" variant={tab === 'journals' ? 'primary' : 'outline'} onClick={() => setTab('journals')}>Journal Entries</Button>
+          <Button size="sm" variant={tab === 'statements' ? 'primary' : 'outline'} onClick={() => setTab('statements')}>P&amp;L &amp; Balance Sheet</Button>
         </div>
       </div>
 
       {error ? <ErrorState message={error} onRetry={load} /> : null}
-      {loading ? <LoadingState /> : null}
+      {loading ? <TableSkeleton rows={6} cols={5} /> : null}
 
       {!loading && tab === 'registers' ? (
         <Card className="space-y-4">
@@ -214,11 +256,33 @@ export default function PharmacyAccountingCompliancePage() {
 
       {!loading && tab === 'ledger' && trial ? (
         <Card>
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Organization Trial Balance</h2>
-            <Badge tone={Math.abs(trial.totals.debit - trial.totals.credit) < 0.01 ? 'success' : 'danger'}>
-              Dr ₹{trial.totals.debit.toFixed(2)} = Cr ₹{trial.totals.credit.toFixed(2)}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge tone={Math.abs(trial.totals.debit - trial.totals.credit) < 0.01 ? 'success' : 'danger'}>
+                Dr ₹{trial.totals.debit.toFixed(2)} = Cr ₹{trial.totals.credit.toFixed(2)}
+              </Badge>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const csv =
+                    'Code,Account,Type,Debit,Credit,NetBalance\n' +
+                    trial.rows
+                      .map((r) => `${r.code},"${r.name}",${r.accountType},${r.totalDebit.toFixed(2)},${r.totalCredit.toFixed(2)},${r.netBalance.toFixed(2)}`)
+                      .join('\n');
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'medrishi-trial-balance.csv';
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+              >
+                <Download className="h-3.5 w-3.5" /> CSV
+              </Button>
+            </div>
           </div>
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 uppercase text-slate-500 dark:border-slate-800">
@@ -240,6 +304,123 @@ export default function PharmacyAccountingCompliancePage() {
             </tbody>
           </table>
         </Card>
+      ) : null}
+      {!loading && tab === 'journals' ? (
+        <Card className="space-y-4">
+          <h2 className="text-sm font-semibold">Immutable Double-Entry Journal Ledger</h2>
+          {journals.length === 0 ? (
+            <EmptyState title="No journal entries yet" description="Sales, GRNs, returns, and payments automatically append balanced journal entries here." />
+          ) : (
+            <div className="space-y-3">
+              {journals.map((j) => (
+                <div key={j.id} className="rounded-lg border border-slate-200 p-3 text-xs dark:border-slate-800">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-semibold">{j.description}</span>{' '}
+                      <Badge tone="info">{j.referenceType}</Badge>
+                    </div>
+                    <span className="text-slate-500">{new Date(j.entryDate).toLocaleString()}</span>
+                  </div>
+                  <div className="space-y-1">
+                    {j.lines.map((l, idx) => (
+                      <div key={idx} className="flex justify-between font-mono text-[11px]">
+                        <span>{l.account.code} {l.account.name}</span>
+                        <span>
+                          {Number(l.debit) > 0 ? `Dr ₹${Number(l.debit).toFixed(2)}` : ''}
+                          {Number(l.credit) > 0 ? `Cr ₹${Number(l.credit).toFixed(2)}` : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      ) : null}
+
+      {!loading && tab === 'statements' && statements ? (
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Profit &amp; Loss Statement</h2>
+              <Badge tone={statements.profitAndLoss.netProfit >= 0 ? 'success' : 'danger'}>
+                Net: ₹{statements.profitAndLoss.netProfit.toFixed(2)}
+              </Badge>
+            </div>
+            <div className="space-y-1 text-xs">
+              <div className="font-semibold uppercase text-slate-500">Revenue</div>
+              {statements.profitAndLoss.revenue.map((r) => (
+                <div key={r.code} className="flex justify-between">
+                  <span>{r.code} {r.name}</span>
+                  <span className="font-mono">₹{r.amount.toFixed(2)}</span>
+                </div>
+              ))}
+              <div className="flex justify-between border-t border-slate-200 pt-1 font-semibold dark:border-slate-800">
+                <span>Total Revenue</span>
+                <span>₹{statements.profitAndLoss.totalRevenue.toFixed(2)}</span>
+              </div>
+            </div>
+            <div className="space-y-1 text-xs">
+              <div className="font-semibold uppercase text-slate-500">Expenses &amp; COGS</div>
+              {statements.profitAndLoss.expenses.map((r) => (
+                <div key={r.code} className="flex justify-between">
+                  <span>{r.code} {r.name}</span>
+                  <span className="font-mono">₹{r.amount.toFixed(2)}</span>
+                </div>
+              ))}
+              <div className="flex justify-between border-t border-slate-200 pt-1 font-semibold dark:border-slate-800">
+                <span>Total Expenses</span>
+                <span>₹{statements.profitAndLoss.totalExpenses.toFixed(2)}</span>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Balance Sheet</h2>
+              <Badge tone={statements.balanceSheet.balanced ? 'success' : 'danger'}>
+                {statements.balanceSheet.balanced ? 'Balanced' : 'Check Variance'}
+              </Badge>
+            </div>
+            <div className="space-y-1 text-xs">
+              <div className="font-semibold uppercase text-slate-500">Assets</div>
+              {statements.balanceSheet.assets.map((r) => (
+                <div key={r.code} className="flex justify-between">
+                  <span>{r.code} {r.name}</span>
+                  <span className="font-mono">₹{r.amount.toFixed(2)}</span>
+                </div>
+              ))}
+              <div className="flex justify-between border-t border-slate-200 pt-1 font-semibold dark:border-slate-800">
+                <span>Total Assets</span>
+                <span>₹{statements.balanceSheet.totalAssets.toFixed(2)}</span>
+              </div>
+            </div>
+            <div className="space-y-1 text-xs">
+              <div className="font-semibold uppercase text-slate-500">Liabilities &amp; Equity</div>
+              {statements.balanceSheet.liabilities.map((r) => (
+                <div key={r.code} className="flex justify-between">
+                  <span>{r.code} {r.name}</span>
+                  <span className="font-mono">₹{r.amount.toFixed(2)}</span>
+                </div>
+              ))}
+              {statements.balanceSheet.equity.map((r) => (
+                <div key={r.code} className="flex justify-between">
+                  <span>{r.code} {r.name}</span>
+                  <span className="font-mono">₹{r.amount.toFixed(2)}</span>
+                </div>
+              ))}
+              <div className="flex justify-between">
+                <span>Current Period Net Profit</span>
+                <span className="font-mono">₹{statements.balanceSheet.retainedCurrentProfit.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between border-t border-slate-200 pt-1 font-semibold dark:border-slate-800">
+                <span>Total Liabilities + Equity</span>
+                <span>₹{statements.balanceSheet.totalLiabilitiesAndEquity.toFixed(2)}</span>
+              </div>
+            </div>
+          </Card>
+        </div>
       ) : null}
     </div>
   );

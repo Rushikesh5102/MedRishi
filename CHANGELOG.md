@@ -2,6 +2,36 @@
 
 All notable changes to MedRishi architecture, documentation, schemas, and software will be documented in this file.
 
+## [1.0.0-rc.1] - 2026-12-21 (Release Candidate — Final Core Development Milestone & Scope Freeze)
+### Added & Verified
+- **Global Loading Skeletons (`@medrishi/ui`, `@medrishi/web`):** Added 16 reusable theme-aware, `motion-reduce`-safe skeleton components, 7 App Router `loading.tsx` boundaries across `/app/*`, `/public/*`, and `/platform/*`, and component-level skeleton replacements on Dashboard, Accounting, and Purchases.
+- **Purchase Returns (Debit Notes):** Implemented `POST /app/purchases/returns` (`createPurchaseReturnSchema`, `PurchasesCustomersService.createPurchaseReturn`) with `FOR UPDATE` stock validation, immutable `PURCHASE_RETURN` `stock_movements`, supplier payable reduction, balanced double-entry journal (`2000 AP Dr = 1200 Inventory Cr + 1300 Input GST Cr`), and audit event.
+- **Physical Stock Counting:** Added **Stock Count** tab on `/app/inventory` comparing System vs Physical quantities with real-time variance badges and authorized immutable `ADJUSTMENT_AUDIT` ledger posting.
+- **Sales Return Quarantine / Disposition:** Extended `createSalesReturnSchema` and `PosService.createSalesReturn` with `RESTOCKABLE | QUARANTINED | DAMAGED | EXPIRED | NON_RESTOCKABLE` disposition; non-restockable returns never increment sellable stock and `QUARANTINED` flags the batch.
+- **Release Readiness Report:** Created `MEDRISHI_RELEASE_READINESS_REPORT.md` and froze v1.0.0-rc.1 core scope for controlled single-pharmacy pilot preparation.
+
+## [0.10.0] - 2026-12-21 (Phase 10 — Dashboard v2, Live P&L/Balance Sheet & Connected PO→GRN→POS→Return Workflow)
+### Added & Fixed
+- **Purchases (`@medrishi/web`):** Added **Purchase Orders** tab, **New PO** form, and **Receive GRN** conversion button passing `purchaseOrderId` to close POs transactionally upon GRN receipt.
+- **End-to-End Lifecycle Test (`@medrishi/api`):** Added `apps/api/test/phase10.workflow.spec.ts` verifying Supplier → Medicine → PO (`OPEN`) → GRN (`RECEIVED`, `22` units) → POS (`5` sold) → Sales Return (`2` returned → `19` units) → Trial Balance → Balanced P&L/BS → Live Dashboard (`1/1 passed` live against Postgres 16 + Redis 7).
+- **POS / Inventory / Accounting / OCR (`@medrishi/web`, `services/ocr-service`):** Added Quick Customer modal & shortcut hints (`/app/pos`), Inventory CSV export (`/app/inventory`), Journal Entries tab & Trial Balance CSV export (`/app/accounting`), and conservative `parse_unstructured_invoice_text()` for PDF/PaddleOCR (`services/ocr-service`).
+- **Dashboard (`@medrishi/api`, `@medrishi/web`):** Fixed multi-branch `branchComparison` scoping bug; added live `todayTransactionCount`, `monthlyPurchasesTotal`, `pendingApprovals` (OCR drafts, Rx awaiting pharmacist, offline reconciliation), and `fastMovingMedicines` top-5 panel; made all alert and approval cards clickable `<Link>` actions.
+- **Accounting (`@medrishi/api`, `@medrishi/web`):** Added `GET /api/v1/app/accounting/financial-statements` computed from immutable double-entry `journal_lines` and added a live **P&L & Balance Sheet** tab to `/app/accounting`.
+
+## [0.9.6] - 2026-12-21 (Phase 9.6 — Playwright E2E, Isolated WAL/PITR Drill & Regulatory Review Package)
+### Added & Verified
+- **Playwright Browser E2E:** Added `playwright.config.ts` and `e2e/medrishi.spec.ts` (`@playwright/test 1.66.1`); **5/5 tests passed live in Google Chrome (`7.8s`)**.
+- **PostgreSQL 16 WAL/PITR Drill:** Verified isolated `pg_basebackup` + WAL archiving (`5` segments) + recovery-to-target-time (`2026-12-21 11:14:58.09815+00`): `BEFORE_TARGET` present, `AFTER_TARGET` absent.
+- **Python Migration Worker:** Added synthetic Marg UTF-8-BOM CSV + crash/resume encrypted staging test; **`3/3` pytest tests passed**.
+- **Regulatory Package:** Created `docs/REGULATORY_REVIEW_PACKAGE.md` and `PHASE_9_6_FINAL_REPORT.md`.
+
+## [0.9.5] - 2026-12-21 (Phase 9.5 — Dependency Remediation, Backup Encryption & OCR/CI Hardening)
+### Changed & Hardened
+- Upgraded `zod` `^3.24.2` → `^4.6.7`, `vitest` `^3.1.1` → `^4.1.12`, and added `postcss: "^8.5.35"` override (`pnpm audit`: `17 → 7`, `0` critical, `0` runtime high).
+- Upgraded `infrastructure/scripts/backup-and-verify.ps1` with AES-256-GCM encryption + wrong-key/tamper negative tests (`57` tables restored).
+- Hardened `services/ocr-service/app/main.py` (Bearer auth, 10 MB cap, magic bytes, uncertainty warnings) and `.github/workflows/ci.yml` (migrations, RLS, integration, pytest, critical audit gate).
+- Added reproducible `services/migration-worker/.venv` + `pyproject.toml`, `docs/DISASTER_RECOVERY.md`, and `PHASE_9_5_FINAL_REPORT.md`.
+
 ## [0.9.0] - 2026-12-21 (Phase 9 — Hardening, Backup Verification & Production Launch Prep)
 ### Added
 - **Infrastructure & CI:** Added `infrastructure/scripts/backup-and-verify.ps1` (automated `pg_dump -Fc`, SHA-256 checksum, `pg_restore --list`, and isolated temporary DB restore verification), `infrastructure/docker/Dockerfile.web`, and `.github/workflows/ci.yml`.

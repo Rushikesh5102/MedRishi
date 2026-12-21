@@ -1,6 +1,6 @@
 # MedRishi — Next-Generation Pharmacy Management & Medicine Intelligence Platform
 
-> **Status:** Phase 2 — Production Foundation **COMPLETE** (Auth, Multi-Tenancy, PostgreSQL RLS, RBAC, Immutable Audit, Developer Control Center & Pharmacy Shell)  
+> **Status:** Phases 0–9 Engineering Implemented & Independently Audited — **READY FOR INTERNAL TESTING** (see [PROJECT_STATUS.md](PROJECT_STATUS.md) and [ENGINEERING_AUDIT_REPORT.md](ENGINEERING_AUDIT_REPORT.md) for open security, integration & compliance gates before pilot/commercial launch)  
 > **Target Market:** India Pharmaceutical Retail & Multi-Branch Pharmacy Chains (International-ready modular core)
 
 ## Quick Start (Local Development)

@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import { ForbiddenException, type INestApplication } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import type { AppEnvConfig } from '@medrishi/config';
@@ -33,7 +33,12 @@ export function configureApp(app: INestApplication): AppEnvConfig {
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error(`Origin ${origin} blocked by CORS policy`));
+        callback(
+          new ForbiddenException({
+            code: 'CORS_ORIGIN_BLOCKED',
+            message: `Origin ${origin} blocked by CORS policy`,
+          }),
+        );
       }
     },
     credentials: true,

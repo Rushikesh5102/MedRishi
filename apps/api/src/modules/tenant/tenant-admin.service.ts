@@ -46,6 +46,12 @@ export class TenantAdminService {
         suppliers,
         customers,
         recentInvoices,
+        orgMonthSalesRows,
+        monthGrns,
+        pendingDocsCount,
+        pendingRxCount,
+        reconcileInvoicesCount,
+        topSoldItems,
       ] = await Promise.all([
         tx.organization.findUniqueOrThrow({ where: { id: profile.organizationId } }),
         tx.branch.findMany({ where: { organizationId: profile.organizationId } }),
@@ -65,7 +71,7 @@ export class TenantAdminService {
         }),
         tx.tenantMedicine.findMany({
           where: { organizationId: profile.organizationId, isActive: true },
-          select: { id: true, minStockLevel: true },
+          select: { id: true, minStockLevel: true, brandName: true },
         }),
         tx.supplier.findMany({
           where: { organizationId: profile.organizationId },
@@ -80,6 +86,33 @@ export class TenantAdminService {
           orderBy: { billedAt: 'desc' },
           take: 8,
           select: { id: true, invoiceNumber: true, grandTotal: true, syncStatus: true, billedAt: true },
+        }),
+        tx.salesInvoice.findMany({
+          where: { organizationId: profile.organizationId, billedAt: { gte: monthStart } },
+          select: { branchId: true, grandTotal: true },
+        }),
+        tx.goodsReceiptNote.findMany({
+          where: { organizationId: profile.organizationId, ...branchScope, receivedAt: { gte: monthStart } },
+          select: { netTotal: true },
+        }),
+        tx.documentIngestionJob.count({
+          where: { organizationId: profile.organizationId, ...branchScope, status: 'NEEDS_REVIEW' },
+        }),
+        tx.prescription.count({
+          where: { organizationId: profile.organizationId, ...branchScope, verificationStatus: 'PENDING' },
+        }),
+        tx.salesInvoice.count({
+          where: { organizationId: profile.organizationId, ...branchScope, syncStatus: 'RECONCILE_REQUIRED' },
+        }),
+        tx.salesInvoiceItem.groupBy({
+          by: ['tenantMedicineId'],
+          where: {
+            organizationId: profile.organizationId,
+            invoice: { ...branchScope, billedAt: { gte: monthStart } },
+          },
+          _sum: { quantityUnits: true, lineTotal: true },
+          orderBy: { _sum: { quantityUnits: 'desc' } },
+          take: 5,
         }),
       ]);
 
@@ -116,9 +149,12 @@ export class TenantAdminService {
       const customerReceivables = customers.reduce((s, x) => s + Number(x.outstandingBalance), 0);
 
       const branchTotals = new Map<string, number>();
-      for (const row of monthSalesRows) {
+      for (const row of orgMonthSalesRows) {
         branchTotals.set(row.branchId, (branchTotals.get(row.branchId) ?? 0) + Number(row.grandTotal));
       }
+
+      const monthlyPurchasesTotal = monthGrns.reduce((s, r) => s + Number(r.netTotal), 0);
+      const medNameById = new Map(medicines.map((m) => [m.id, m.brandName]));
 
       return {
         organization: {
@@ -139,9 +175,12 @@ export class TenantAdminService {
         },
         kpis: {
           todaySales: Math.round(todaySales * 100) / 100,
+          todayTransactionCount: todaySalesRows.length,
           todayEstimatedGrossProfit: Math.round((todaySales - todayCogs) * 100) / 100,
           monthlySales: Math.round(monthlySales * 100) / 100,
+          monthlyTransactionCount: monthSalesRows.length,
           monthlyEstimatedGrossProfit: Math.round((monthlySales - monthlyCogs) * 100) / 100,
+          monthlyPurchasesTotal: Math.round(monthlyPurchasesTotal * 100) / 100,
           inventoryCostValuation: Math.round(inventoryCostValuation * 100) / 100,
           inventoryMrpValuation: Math.round(inventoryMrpValuation * 100) / 100,
           lowStockCount,
@@ -151,6 +190,17 @@ export class TenantAdminService {
           supplierPayables: Math.round(supplierPayables * 100) / 100,
           customerReceivables: Math.round(customerReceivables * 100) / 100,
         },
+        pendingApprovals: {
+          pendingDocumentJobs: pendingDocsCount,
+          pendingPrescriptions: pendingRxCount,
+          reconcileRequiredInvoices: reconcileInvoicesCount,
+        },
+        fastMovingMedicines: topSoldItems.map((item) => ({
+          tenantMedicineId: item.tenantMedicineId,
+          brandName: medNameById.get(item.tenantMedicineId) ?? 'Unknown Medicine',
+          unitsSold: item._sum.quantityUnits ?? 0,
+          revenue: Math.round(Number(item._sum.lineTotal ?? 0) * 100) / 100,
+        })),
         recentTransactions: recentInvoices.map((inv) => ({
           id: inv.id,
           invoiceNumber: inv.invoiceNumber,
@@ -164,13 +214,8 @@ export class TenantAdminService {
           name: b.name,
           monthlySales: Math.round((branchTotals.get(b.id) ?? 0) * 100) / 100,
         })),
-        implementedPhase: 'PHASE_3_CORE_OPS',
-        upcomingModules: [
-          'Global Medicine Intelligence (Phase 4)',
-          'OCR & Gmail Automation (Phase 5)',
-          'AI Pharmacy Assistant & Forecasting (Phase 6)',
-          'Windows Migration Agent (Phase 7)',
-        ],
+        implementedPhase: 'PHASE_10_PRODUCT_EXPANSION',
+        upcomingModules: [],
       };
     });
   }

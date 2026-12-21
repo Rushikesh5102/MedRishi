@@ -14,6 +14,7 @@ import type {
   CreateCustomerInput,
   CreateGrnInput,
   CreatePurchaseOrderInput,
+  CreatePurchaseReturnInput,
   CreateSupplierInput,
   SupplierPaymentInput,
   UpdateCustomerConsentInput,
@@ -491,6 +492,143 @@ export class PurchasesCustomersService {
       }
 
       return response;
+    });
+  }
+
+  async createPurchaseReturn(
+    profile: TenantSessionProfile,
+    branchId: string,
+    input: CreatePurchaseReturnInput,
+    meta: RequestMeta,
+  ) {
+    return this.prisma.withTenant(profile.organizationId, async (tx) => {
+      const grn = await tx.goodsReceiptNote.findFirst({
+        where: {
+          id: input.grnId,
+          organizationId: profile.organizationId,
+          branchId,
+          supplierId: input.supplierId,
+        },
+        include: { items: true, supplier: { select: { name: true, outstandingBalance: true } } },
+      });
+      if (!grn) {
+        throw new NotFoundException({ code: 'GRN_NOT_FOUND', message: 'GRN not found for supplier in active branch' });
+      }
+
+      const debitNoteNo = `DN-${Date.now().toString(36).toUpperCase()}`;
+      let taxableTotal = 0;
+      let gstTotal = 0;
+
+      for (const reqItem of input.items) {
+        const grnItem = grn.items.find(
+          (g) => g.tenantMedicineId === reqItem.tenantMedicineId && g.batchNumber === reqItem.batchNumber,
+        );
+        if (!grnItem) {
+          throw new NotFoundException({
+            code: 'GRN_ITEM_NOT_FOUND',
+            message: `Batch ${reqItem.batchNumber} was not received under GRN ${grn.grnNumber}`,
+          });
+        }
+        if (reqItem.returnQtyUnits > grnItem.billedQtyUnits + grnItem.freeQtyUnits) {
+          throw new BadRequestException({
+            code: 'PURCHASE_RETURN_EXCEEDS_GRN',
+            message: `Return qty ${reqItem.returnQtyUnits} exceeds received qty for batch ${reqItem.batchNumber}`,
+          });
+        }
+
+        const locked = await tx.$queryRaw<Array<{ id: string; current_qty_units: number }>>`
+          SELECT id, current_qty_units FROM tenant.inventory_batches
+          WHERE organization_id = ${profile.organizationId}::uuid
+            AND branch_id = ${branchId}::uuid
+            AND tenant_medicine_id = ${reqItem.tenantMedicineId}::uuid
+            AND batch_number = ${reqItem.batchNumber}
+          FOR UPDATE
+        `;
+        const batch = locked[0];
+        if (!batch) {
+          throw new NotFoundException({ code: 'BATCH_NOT_FOUND', message: `Batch ${reqItem.batchNumber} not found` });
+        }
+        if (batch.current_qty_units < reqItem.returnQtyUnits) {
+          throw new ConflictException({
+            code: 'INSUFFICIENT_BATCH_STOCK',
+            message: `Only ${batch.current_qty_units} units available in batch ${reqItem.batchNumber}`,
+          });
+        }
+
+        const nextQty = batch.current_qty_units - reqItem.returnQtyUnits;
+        await tx.inventoryBatch.update({ where: { id: batch.id }, data: { currentQtyUnits: nextQty } });
+
+        const unitCost = Number(grnItem.effectiveUnitCost);
+        const lineTaxable = roundMoney(unitCost * reqItem.returnQtyUnits);
+        const lineGst = roundMoney(lineTaxable * (Number(grnItem.gstRate) / 100));
+        taxableTotal = roundMoney(taxableTotal + lineTaxable);
+        gstTotal = roundMoney(gstTotal + lineGst);
+
+        await tx.stockMovement.create({
+          data: {
+            id: generateUuidV7(),
+            organizationId: profile.organizationId,
+            branchId,
+            batchId: batch.id,
+            movementType: 'PURCHASE_RETURN',
+            qtyDeltaUnits: -reqItem.returnQtyUnits,
+            balanceAfterUnits: nextQty,
+            unitCost,
+            referenceType: 'PURCHASE_RETURN',
+            referenceId: grn.id,
+            reasonCode: `[${reqItem.reasonCode}] ${input.reason}`.slice(0, 120),
+            actorUserId: profile.userId,
+          },
+        });
+      }
+
+      const debitNoteTotal = roundMoney(taxableTotal + gstTotal);
+      const nextPayable = roundMoney(Math.max(0, Number(grn.supplier.outstandingBalance) - debitNoteTotal));
+      await tx.supplier.update({
+        where: { id: input.supplierId },
+        data: { outstandingBalance: nextPayable },
+      });
+
+      await this.accounting.postJournalEntry(tx, {
+        organizationId: profile.organizationId,
+        branchId,
+        referenceType: 'PURCHASE_RETURN',
+        referenceId: grn.id,
+        description: `Supplier Debit Note ${debitNoteNo} against GRN ${grn.grnNumber} (${grn.supplier.name})`,
+        actorUserId: profile.userId,
+        lines: [
+          { accountCode: '2000', debit: debitNoteTotal, credit: 0 },
+          { accountCode: '1200', debit: 0, credit: taxableTotal },
+          { accountCode: '1300', debit: 0, credit: gstTotal },
+        ],
+      });
+
+      await this.audit.record(
+        {
+          actorDomain: 'TENANT',
+          actorUserId: profile.userId,
+          organizationId: profile.organizationId,
+          branchId,
+          action: 'PURCHASE_RETURN_POSTED',
+          resourceType: 'grn',
+          resourceId: grn.id,
+          correlationId: meta.correlationId,
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+          metadata: { debitNoteNo, debitNoteTotal, itemCount: input.items.length },
+        },
+        tx,
+      );
+
+      return {
+        debitNoteNo,
+        grnId: grn.id,
+        grnNumber: grn.grnNumber,
+        taxableTotal,
+        gstTotal,
+        debitNoteTotal,
+        newSupplierBalance: nextPayable,
+      };
     });
   }
 

@@ -15,16 +15,14 @@ export class LlmRouterService {
     modelName: string;
   } {
     const mode = this.config.AI_PROVIDER;
-    const hasKey =
+    const hasImplementedKey =
       (mode === 'OPENAI' && Boolean(this.config.OPENAI_API_KEY)) ||
-      (mode === 'ANTHROPIC' && Boolean(this.config.ANTHROPIC_API_KEY)) ||
-      (mode === 'GEMINI' && Boolean(this.config.GEMINI_API_KEY)) ||
       (mode === 'LOCAL_VLLM' && Boolean(this.config.AI_BASE_URL));
 
     return {
-      configuredProvider: hasKey ? mode : 'DETERMINISTIC_LOCAL',
-      externalLlmEnabled: hasKey,
-      modelName: hasKey ? this.config.AI_MODEL ?? 'default' : 'deterministic-sql-rag-v1',
+      configuredProvider: hasImplementedKey ? mode : 'DETERMINISTIC_LOCAL',
+      externalLlmEnabled: hasImplementedKey,
+      modelName: hasImplementedKey ? this.config.AI_MODEL ?? 'default' : 'deterministic-sql-rag-v1',
     };
   }
 

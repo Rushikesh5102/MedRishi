@@ -124,9 +124,9 @@ export class MigrationService {
     const agentSessionToken = `mr_mig_${randomBytes(24).toString('hex')}`;
     const agentTokenHash = this.sha256(agentSessionToken);
 
-    await this.prisma.withTenant(found.organization_id, async (tx) => {
-      await tx.migrationSession.update({
-        where: { id: found.id },
+    const claimed = await this.prisma.withTenant(found.organization_id, async (tx) => {
+      return tx.migrationSession.updateMany({
+        where: { id: found.id, agentTokenHash: null },
         data: {
           agentTokenHash,
           agentHostname: dto.agentHostname,
@@ -136,6 +136,13 @@ export class MigrationService {
         },
       });
     });
+
+    if (claimed.count === 0) {
+      throw new ConflictException({
+        code: 'PAIRING_CODE_ALREADY_USED',
+        message: 'This pairing code has already been redeemed.',
+      });
+    }
 
     return {
       sessionId: found.id,

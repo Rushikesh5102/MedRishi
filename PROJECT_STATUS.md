@@ -1,7 +1,8 @@
 # Project Status (PROJECT_STATUS.md)
 
 **Last Updated:** 2026-12-21  
-**Current Phase:** Phase 9 — Hardening, Compliance Audit & Production Launch Prep (**COMPLETE — Engineering Ready; External Legal/CASA/Commercial Licensing Tracked Below**)
+**Current Release:** **`v1.0.0-rc.1` — FIRST CORE RELEASE CANDIDATE (SCOPE FROZEN)**  
+See [MEDRISHI_RELEASE_READINESS_REPORT.md](MEDRISHI_RELEASE_READINESS_REPORT.md) for verified workflows, pilot gates, and post-launch backlog.
 
 ---
 

@@ -7,7 +7,7 @@ export default function HomePage() {
     <main className="mx-auto flex min-h-screen max-w-6xl flex-col justify-center px-6 py-16">
       <div className="mb-10 max-w-3xl">
         <Badge tone="info" className="mb-3">
-          Phase 2 — Production Foundation
+          v1.0.0-rc.1 — Unified Three-Portal Ecosystem
         </Badge>
         <h1 className="text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
           MedRishi Platform

@@ -665,9 +665,13 @@ export class PosService {
             message: `Cannot return ${reqItem.returnQtyUnits} units (sold ${line.quantityUnits})`,
           });
         }
+        const disposition = reqItem.disposition ?? 'RESTOCKABLE';
+        const isRestockable = disposition === 'RESTOCKABLE';
         const unitNet = Number(line.lineTotal) / line.quantityUnits;
         refundTotal = roundMoney(refundTotal + unitNet * reqItem.returnQtyUnits);
-        restockCostTotal = roundMoney(restockCostTotal + Number(line.unitCost) * reqItem.returnQtyUnits);
+        if (isRestockable) {
+          restockCostTotal = roundMoney(restockCostTotal + Number(line.unitCost) * reqItem.returnQtyUnits);
+        }
 
         const locked = await tx.$queryRaw<Array<{ id: string; current_qty_units: number }>>`
           SELECT id, current_qty_units FROM tenant.inventory_batches
@@ -677,8 +681,14 @@ export class PosService {
         if (!batch) {
           throw new NotFoundException({ code: 'BATCH_NOT_FOUND', message: 'Original batch not found' });
         }
-        const nextQty = batch.current_qty_units + reqItem.returnQtyUnits;
-        await tx.inventoryBatch.update({ where: { id: batch.id }, data: { currentQtyUnits: nextQty } });
+        const nextQty = isRestockable ? batch.current_qty_units + reqItem.returnQtyUnits : batch.current_qty_units;
+        await tx.inventoryBatch.update({
+          where: { id: batch.id },
+          data: {
+            currentQtyUnits: nextQty,
+            ...(disposition === 'QUARANTINED' ? { isQuarantined: true } : {}),
+          },
+        });
 
         await tx.stockMovement.create({
           data: {
@@ -687,12 +697,12 @@ export class PosService {
             branchId,
             batchId: batch.id,
             movementType: 'SALE_RETURN',
-            qtyDeltaUnits: reqItem.returnQtyUnits,
+            qtyDeltaUnits: isRestockable ? reqItem.returnQtyUnits : 0,
             balanceAfterUnits: nextQty,
             unitCost: Number(line.unitCost),
             referenceType: 'SALES_RETURN',
             referenceId: invoice.id,
-            reasonCode: input.reason,
+            reasonCode: `[${disposition}] ${input.reason}`.slice(0, 120),
             actorUserId: profile.userId,
           },
         });

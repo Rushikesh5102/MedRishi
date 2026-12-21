@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Globe, ShieldAlert } from 'lucide-react';
+import { BRANDING } from '@/config/branding';
 
 export const metadata: Metadata = {
   title: 'MedRishi Public Medicine Intelligence & Safety Portal',
@@ -27,6 +28,12 @@ export default function PublicPortalLayout({ children }: { children: React.React
             <Link href="/public/safety-notices" className="hover:text-teal-700">
               Safety Notices &amp; FAQs
             </Link>
+            <Link href="/public/pricing" className="hover:text-teal-700">
+              Plans &amp; Pricing
+            </Link>
+            <Link href="/public/legal" className="hover:text-teal-700">
+              Legal &amp; Disclaimer
+            </Link>
             <Link href="/" className="text-xs text-slate-400 hover:text-slate-600">
               All Portals
             </Link>
@@ -44,6 +51,19 @@ export default function PublicPortalLayout({ children }: { children: React.React
       </div>
 
       <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
+
+      <footer className="border-t border-slate-200 bg-white px-6 py-5 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+          <span>
+            <strong>{BRANDING.fullAttribution}</strong> · {BRANDING.copyrightNotice}
+          </span>
+          <div className="flex flex-wrap gap-4">
+            <Link href="/privacy-policy" className="hover:text-teal-700">Privacy Policy</Link>
+            <Link href="/terms-and-conditions" className="hover:text-teal-700">Terms &amp; Conditions</Link>
+            <Link href="/copyright" className="hover:text-teal-700">Copyright &amp; IP</Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

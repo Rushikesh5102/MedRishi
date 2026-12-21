@@ -15,12 +15,14 @@ import {
   createCustomerSchema,
   createGrnSchema,
   createPurchaseOrderSchema,
+  createPurchaseReturnSchema,
   createSupplierSchema,
   supplierPaymentSchema,
   updateCustomerConsentSchema,
   type CreateCustomerInput,
   type CreateGrnInput,
   type CreatePurchaseOrderInput,
+  type CreatePurchaseReturnInput,
   type CreateSupplierInput,
   type SupplierPaymentInput,
   type UpdateCustomerConsentInput,
@@ -118,6 +120,21 @@ export class PurchasesCustomersController {
       req.activeBranchId!,
       body,
       idempotencyKey,
+      this.extractMeta(req),
+    );
+  }
+
+  @Post('purchases/returns')
+  @RequireBranchScope()
+  @RequirePermissions('purchase.approve')
+  createPurchaseReturn(
+    @Body(new ZodValidationPipe(createPurchaseReturnSchema)) body: CreatePurchaseReturnInput,
+    @Req() req: TenantRequest,
+  ) {
+    return this.service.createPurchaseReturn(
+      req.tenantProfile!,
+      req.activeBranchId!,
+      body,
       this.extractMeta(req),
     );
   }

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { Download } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingState, Select } from '@medrishi/ui';
 import { ApiClientError, apiRequest } from '@/lib/api';
 import { useTenantAuth } from '@/components/pharmacy-shell';
@@ -42,7 +43,10 @@ interface TransferRow {
 
 export default function PharmacyInventoryPage() {
   const { token, activeBranchId, profile, hasPermission } = useTenantAuth();
-  const [tab, setTab] = useState<'batches' | 'movements' | 'transfers'>('batches');
+  const [tab, setTab] = useState<'batches' | 'count' | 'movements' | 'transfers'>('batches');
+  const [counts, setCounts] = useState<Record<string, string>>({});
+  const [countNote, setCountNote] = useState('Physical stock count reconciliation');
+  const [postingCount, setPostingCount] = useState(false);
   const [batchFilter, setBatchFilter] = useState<'all' | 'expiring' | 'expired'>('all');
   const [batches, setBatches] = useState<BatchRow[]>([]);
   const [movements, setMovements] = useState<MovementRow[]>([]);
@@ -156,14 +160,150 @@ export default function PharmacyInventoryPage() {
           <h1 className="text-2xl font-bold">Inventory, Batches & Movement Ledger</h1>
           <p className="text-sm text-slate-500">FEFO-sorted batch stock with append-only movement history.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={batches.length === 0}
+            onClick={() => {
+              const csv =
+                'SKU,Brand,Composition,Batch,Expiry,QtyUnits,PurchaseRate,MRP,Quarantined\n' +
+                batches
+                  .map((b) =>
+                    [
+                      b.medicine.localSku,
+                      `"${b.medicine.brandName}"`,
+                      `"${b.medicine.genericComposition}"`,
+                      b.batchNumber,
+                      b.expiryDate.slice(0, 10),
+                      b.currentQtyUnits,
+                      b.purchaseRate.toFixed(2),
+                      b.mrp.toFixed(2),
+                      b.isQuarantined ? 'YES' : 'NO',
+                    ].join(','),
+                  )
+                  .join('\n');
+              const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `medrishi-inventory-${batchFilter}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </Button>
           <Button size="sm" variant={tab === 'batches' ? 'primary' : 'outline'} onClick={() => setTab('batches')}>Batches</Button>
+          <Button size="sm" variant={tab === 'count' ? 'primary' : 'outline'} onClick={() => setTab('count')}>Stock Count</Button>
           <Button size="sm" variant={tab === 'movements' ? 'primary' : 'outline'} onClick={() => setTab('movements')}>Movement Ledger</Button>
           <Button size="sm" variant={tab === 'transfers' ? 'primary' : 'outline'} onClick={() => setTab('transfers')}>Branch Transfers</Button>
         </div>
       </div>
 
       {error ? <ErrorState message={error} onRetry={load} /> : null}
+
+      {tab === 'count' ? (
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold">Physical Stock Count &amp; Variance Posting</h2>
+              <p className="text-xs text-slate-500">Enter physically counted units; only batches with variance post immutable ADJUSTMENT_AUDIT ledger movements.</p>
+            </div>
+            <div className="flex gap-2">
+              <Input className="w-64" value={countNote} onChange={(e) => setCountNote(e.target.value)} placeholder="Count explanation / ref" />
+              {hasPermission('inventory.adjust') ? (
+                <Button
+                  size="sm"
+                  disabled={postingCount}
+                  onClick={async () => {
+                    if (!token || !activeBranchId) return;
+                    const deltas = batches
+                      .map((b) => {
+                        const raw = counts[b.id];
+                        if (raw === undefined || raw === '') return null;
+                        const delta = Number(raw) - b.currentQtyUnits;
+                        return delta !== 0 ? { batchId: b.id, delta } : null;
+                      })
+                      .filter((x): x is { batchId: string; delta: number } => Boolean(x));
+                    if (deltas.length === 0) return;
+                    setPostingCount(true);
+                    setError(null);
+                    try {
+                      for (const d of deltas) {
+                        await apiRequest('/app/inventory/adjustments', {
+                          method: 'POST',
+                          token,
+                          branchId: activeBranchId,
+                          body: {
+                            batchId: d.batchId,
+                            adjustmentType: 'ADJUSTMENT_AUDIT',
+                            qtyDeltaUnits: d.delta,
+                            reasonCode: countNote || 'Physical stock count',
+                          },
+                        });
+                      }
+                      setCounts({});
+                      await load();
+                    } catch (err) {
+                      setError(err instanceof ApiClientError ? err.message : 'Stock count posting failed');
+                    } finally {
+                      setPostingCount(false);
+                    }
+                  }}
+                >
+                  {postingCount ? 'Posting...' : 'Approve & Post Variances'}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 uppercase text-slate-500 dark:border-slate-800">
+                <tr>
+                  <th className="py-2 pr-3">Medicine</th>
+                  <th className="py-2 pr-3">Batch</th>
+                  <th className="py-2 pr-3 text-right">System Qty</th>
+                  <th className="py-2 pr-3 text-right">Physical Qty</th>
+                  <th className="py-2 text-right">Variance</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {batches.map((b) => {
+                  const val = counts[b.id] ?? '';
+                  const variance = val === '' ? 0 : Number(val) - b.currentQtyUnits;
+                  return (
+                    <tr key={b.id}>
+                      <td className="py-2 pr-3 font-medium">{b.medicine.brandName}</td>
+                      <td className="py-2 pr-3 font-mono">{b.batchNumber}</td>
+                      <td className="py-2 pr-3 text-right font-mono">{b.currentQtyUnits}</td>
+                      <td className="py-2 pr-3 text-right">
+                        <Input
+                          type="number"
+                          min={0}
+                          className="ml-auto w-24 text-right"
+                          value={val}
+                          placeholder={String(b.currentQtyUnits)}
+                          onChange={(e) => setCounts((prev) => ({ ...prev, [b.id]: e.target.value }))}
+                        />
+                      </td>
+                      <td className="py-2 text-right">
+                        {val === '' ? (
+                          <span className="text-slate-400">—</span>
+                        ) : (
+                          <Badge tone={variance === 0 ? 'success' : variance < 0 ? 'danger' : 'warning'}>
+                            {variance > 0 ? `+${variance}` : variance}
+                          </Badge>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      ) : null}
 
       {tab === 'batches' ? (
         <div className="space-y-4">

@@ -1,0 +1,9 @@
+[project]
+name = "medrishi-migration-worker"
+version = "0.7.0"
+requires-python = ">=3.11"
+description = "Read-only legacy pharmacy ERP extraction and encrypted staging worker for MedRishi"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

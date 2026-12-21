@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { BRANDING } from '@/config/branding';
 import { Printer, X } from 'lucide-react';
 import { Button } from '@medrishi/ui';
 
@@ -134,7 +135,7 @@ export function InvoicePrintModal({
             <div>
               Payments: {invoice.payments.map((p) => `${p.method} ₹${p.amount.toFixed(2)}`).join(' · ')}
             </div>
-            <div>Powered by MedRishi</div>
+            <div>{BRANDING.documentAttribution}</div>
           </div>
         </div>
       </div>

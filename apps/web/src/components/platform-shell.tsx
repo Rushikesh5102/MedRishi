@@ -18,6 +18,7 @@ import type { PlatformJwtPayload } from '@medrishi/types';
 import { Badge, Button, LoadingState } from '@medrishi/ui';
 import { apiRequest } from '@/lib/api';
 import { useTheme } from './theme-provider';
+import { BRANDING } from '@/config/branding';
 
 const PLATFORM_TOKEN_KEY = 'medrishi_platform_access_token';
 
@@ -157,20 +158,16 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
 
             <div className="pt-6">
               <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Scheduled Phases
+                Security Boundary
               </div>
               <div className="mt-2 space-y-1 px-3 text-xs text-slate-400">
                 <div className="flex items-center justify-between py-1">
-                  <span>Global Drug Catalog</span>
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px]">Ph 4</span>
+                  <span>Separate JWT Domain</span>
+                  <span className="rounded bg-emerald-950 px-1.5 py-0.5 text-[10px] text-emerald-400">Active</span>
                 </div>
                 <div className="flex items-center justify-between py-1">
-                  <span>Feature Flags & AI</span>
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px]">Ph 4/6</span>
-                </div>
-                <div className="flex items-center justify-between py-1">
-                  <span>Backups & DR Console</span>
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px]">Ph 9</span>
+                  <span>RLS Tenant Isolation</span>
+                  <span className="rounded bg-emerald-950 px-1.5 py-0.5 text-[10px] text-emerald-400">Forced</span>
                 </div>
               </div>
             </div>
@@ -202,6 +199,12 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
           <main className="flex-1 p-6">{children}</main>
+          <footer className="border-t border-slate-200 px-6 py-3 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>{BRANDING.fullAttribution} — Developer Control Center</span>
+              <span>{BRANDING.copyrightNotice}</span>
+            </div>
+          </footer>
         </div>
       </div>
     </PlatformAuthContext.Provider>

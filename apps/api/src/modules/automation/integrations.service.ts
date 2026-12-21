@@ -218,12 +218,12 @@ export class IntegrationsService {
     input: SendWhatsAppMessageInput,
     meta: RequestMeta,
   ) {
-    return this.prisma.withTenant(profile.organizationId, async (tx) => {
+    const outcome = await this.prisma.withTenant(profile.organizationId, async (tx) => {
       const customer = await tx.customer.findFirst({
         where: { id: input.customerId, organizationId: profile.organizationId },
       });
       if (!customer) {
-        throw new NotFoundException({ code: 'CUSTOMER_NOT_FOUND', message: 'Customer not found' });
+        return { kind: 'NOT_FOUND' as const };
       }
 
       const hasConsent =
@@ -259,10 +259,10 @@ export class IntegrationsService {
           },
           tx,
         );
-        throw new ForbiddenException({
-          code: 'DPDP_CONSENT_REQUIRED',
+        return {
+          kind: 'BLOCKED_NO_CONSENT' as const,
           message: `Customer has not granted DPDP ${input.category} consent`,
-        });
+        };
       }
 
       const waToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
@@ -280,10 +280,10 @@ export class IntegrationsService {
             actorUserId: profile.userId,
           },
         });
-        throw new ServiceUnavailableException({
-          code: 'WHATSAPP_NOT_CONFIGURED',
+        return {
+          kind: 'NOT_CONFIGURED' as const,
           message: 'WhatsApp Cloud API credentials (WHATSAPP_ACCESS_TOKEN / WHATSAPP_PHONE_NUMBER_ID) are not configured.',
-        });
+        };
       }
 
       const recipientPhone = `91${this.crypto.decryptField(customer.phoneEncrypted)}`;
@@ -314,16 +314,16 @@ export class IntegrationsService {
             actorUserId: profile.userId,
           },
         });
-        throw new ServiceUnavailableException({
-          code: 'WHATSAPP_DELIVERY_FAILED',
+        return {
+          kind: 'FAILED' as const,
           message: `Meta WhatsApp API returned ${res.status}`,
-        });
+        };
       }
 
       const data = (await res.json()) as { messages?: Array<{ id: string }> };
       const providerMessageId = data.messages?.[0]?.id ?? null;
 
-      return tx.whatsAppMessageLog.create({
+      const log = await tx.whatsAppMessageLog.create({
         data: {
           id: generateUuidV7(),
           organizationId: profile.organizationId,
@@ -336,7 +336,22 @@ export class IntegrationsService {
           actorUserId: profile.userId,
         },
       });
+      return { kind: 'SENT' as const, log };
     });
+
+    if (outcome.kind === 'NOT_FOUND') {
+      throw new NotFoundException({ code: 'CUSTOMER_NOT_FOUND', message: 'Customer not found' });
+    }
+    if (outcome.kind === 'BLOCKED_NO_CONSENT') {
+      throw new ForbiddenException({ code: 'DPDP_CONSENT_REQUIRED', message: outcome.message });
+    }
+    if (outcome.kind === 'NOT_CONFIGURED') {
+      throw new ServiceUnavailableException({ code: 'WHATSAPP_NOT_CONFIGURED', message: outcome.message });
+    }
+    if (outcome.kind === 'FAILED') {
+      throw new ServiceUnavailableException({ code: 'WHATSAPP_DELIVERY_FAILED', message: outcome.message });
+    }
+    return outcome.log;
   }
 
   async handleWhatsAppOptOutWebhook(

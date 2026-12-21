@@ -302,6 +302,14 @@ export const posSyncBatchSchema = z.object({
   transactions: z.array(createPosInvoiceSchema).min(1).max(100),
 });
 
+export const returnDispositionSchema = z.enum([
+  'RESTOCKABLE',
+  'QUARANTINED',
+  'DAMAGED',
+  'EXPIRED',
+  'NON_RESTOCKABLE',
+]);
+
 export const createSalesReturnSchema = z.object({
   salesInvoiceId: z.string().uuid(),
   reason: z.string().trim().min(3).max(300),
@@ -310,11 +318,30 @@ export const createSalesReturnSchema = z.object({
       z.object({
         salesInvoiceItemId: z.string().uuid(),
         returnQtyUnits: z.coerce.number().int().min(1).max(100000),
+        disposition: returnDispositionSchema.default('RESTOCKABLE'),
       }),
     )
     .min(1)
     .max(100),
 });
+
+export const createPurchaseReturnSchema = z.object({
+  supplierId: z.string().uuid(),
+  grnId: z.string().uuid(),
+  reason: z.string().trim().min(3).max(300),
+  items: z
+    .array(
+      z.object({
+        batchNumber: z.string().trim().min(1).max(64),
+        tenantMedicineId: z.string().uuid(),
+        returnQtyUnits: z.coerce.number().int().min(1).max(100000),
+        reasonCode: z.enum(['DAMAGED', 'EXPIRED', 'DEFECTIVE', 'EXCESS_STOCK', 'NEAR_EXPIRY']).default('EXCESS_STOCK'),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+export type CreatePurchaseReturnInput = z.infer<typeof createPurchaseReturnSchema>;
 
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CreateOrganizationInput = z.infer<typeof createOrganizationSchema>;
@@ -605,7 +632,7 @@ export const uploadMigrationChunkSchema = z.object({
   idempotencyKey: z.string().uuid(),
   entityType: z.enum(['MEDICINES', 'BATCHES', 'SUPPLIERS', 'CUSTOMERS']),
   sha256Hash: z.string().trim().length(64).optional(),
-  rows: z.array(z.record(z.unknown())).min(1).max(1000),
+  rows: z.array(z.record(z.string(), z.unknown())).min(1).max(1000),
 });
 
 export const finalizeMigrationPreviewSchema = z.object({

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { generateUuidV7 } from '@medrishi/shared';
-import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingState, Select } from '@medrishi/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Input, Select, TableSkeleton } from '@medrishi/ui';
 import { ApiClientError, apiRequest } from '@/lib/api';
 import { useTenantAuth } from '@/components/pharmacy-shell';
 
@@ -29,14 +29,34 @@ interface GrnDto {
   items: Array<{ batchNumber: string; billedQtyUnits: number; freeQtyUnits: number; effectiveUnitCost: number }>;
 }
 
+interface PurchaseOrderDto {
+  id: string;
+  poNumber: string;
+  status: string;
+  supplierId: string;
+  supplier: { name: string };
+  expectedDate: string | null;
+  createdAt: string;
+  items: Array<{
+    tenantMedicineId: string;
+    orderedQtyUnits: number;
+    expectedUnitRate: number;
+    medicine: { brandName: string; localSku: string };
+  }>;
+}
+
 export default function PharmacyPurchasesPage() {
   const { token, activeBranchId, hasPermission } = useTenantAuth();
+  const [tab, setTab] = useState<'grns' | 'orders'>('grns');
   const [grns, setGrns] = useState<GrnDto[]>([]);
+  const [orders, setOrders] = useState<PurchaseOrderDto[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierDto[]>([]);
   const [medicines, setMedicines] = useState<MedicineDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showGrnForm, setShowGrnForm] = useState(false);
+  const [showPoForm, setShowPoForm] = useState(false);
+  const [linkedPoId, setLinkedPoId] = useState<string | null>(null);
 
   const [supplierId, setSupplierId] = useState('');
   const [supplierInvoiceNo, setSupplierInvoiceNo] = useState('');
@@ -55,12 +75,14 @@ export default function PharmacyPurchasesPage() {
     setLoading(true);
     setError(null);
     try {
-      const [grnRes, supRes, medRes] = await Promise.all([
+      const [grnRes, poRes, supRes, medRes] = await Promise.all([
         apiRequest<GrnDto[]>('/app/purchases/grns', { token, branchId: activeBranchId }),
+        apiRequest<PurchaseOrderDto[]>('/app/purchases/orders', { token, branchId: activeBranchId }),
         apiRequest<SupplierDto[]>('/app/suppliers', { token }),
         apiRequest<MedicineDto[]>('/app/medicines', { token, branchId: activeBranchId }),
       ]);
       setGrns(grnRes);
+      setOrders(poRes);
       setSuppliers(supRes);
       setMedicines(medRes);
       if (supRes[0] && !supplierId) setSupplierId(supRes[0].id);
@@ -79,6 +101,50 @@ export default function PharmacyPurchasesPage() {
     load();
   }, [load]);
 
+  const onCreatePo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !activeBranchId) return;
+    setError(null);
+    try {
+      await apiRequest('/app/purchases/orders', {
+        method: 'POST',
+        token,
+        branchId: activeBranchId,
+        body: {
+          supplierId,
+          items: [
+            {
+              tenantMedicineId: medicineId,
+              orderedQtyUnits: Number(billedQty),
+              expectedUnitRate: Number(purchaseRate || '0'),
+            },
+          ],
+        },
+      });
+      setShowPoForm(false);
+      setTab('orders');
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Failed to create Purchase Order');
+    }
+  };
+
+  const receiveFromPo = (po: PurchaseOrderDto) => {
+    setLinkedPoId(po.id);
+    setSupplierId(po.supplierId);
+    const first = po.items[0];
+    if (first) {
+      setMedicineId(first.tenantMedicineId);
+      setBilledQty(String(first.orderedQtyUnits));
+      setPurchaseRate(String(first.expectedUnitRate));
+      const med = medicines.find((m) => m.id === first.tenantMedicineId);
+      if (med) setGstRate(String(med.gstRate));
+    }
+    setTab('grns');
+    setShowGrnForm(true);
+    setShowPoForm(false);
+  };
+
   const onCreateGrn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token || !activeBranchId) return;
@@ -95,6 +161,7 @@ export default function PharmacyPurchasesPage() {
         credentials: 'include',
         body: JSON.stringify({
           supplierId,
+          ...(linkedPoId ? { purchaseOrderId: linkedPoId } : {}),
           supplierInvoiceNo,
           supplierInvoiceDate,
           items: [
@@ -116,6 +183,7 @@ export default function PharmacyPurchasesPage() {
         throw new Error(json.error?.message ?? 'Failed to post GRN');
       }
       setShowGrnForm(false);
+      setLinkedPoId(null);
       setSupplierInvoiceNo('');
       setBatchNumber('');
       await load();
@@ -126,19 +194,60 @@ export default function PharmacyPurchasesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Purchases & Goods Receipt Notes (GRN)</h1>
-          <p className="text-sm text-slate-500">Receive distributor stock with batch, expiry, free quantity, and GST input credit.</p>
+          <p className="text-sm text-slate-500">Purchase Orders → Receive GRN → Inventory Batch &amp; GST Input Credit Ledger.</p>
         </div>
-        {hasPermission('purchase.approve') ? (
-          <Button onClick={() => setShowGrnForm((v) => !v)}>
-            <Plus className="h-4 w-4" /> Receive GRN
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant={tab === 'grns' ? 'primary' : 'outline'} onClick={() => setTab('grns')}>GRNs ({grns.length})</Button>
+          <Button size="sm" variant={tab === 'orders' ? 'primary' : 'outline'} onClick={() => setTab('orders')}>Purchase Orders ({orders.length})</Button>
+          {hasPermission('purchase.create') ? (
+            <Button size="sm" variant="outline" onClick={() => { setShowPoForm((v) => !v); setShowGrnForm(false); }}>
+              <Plus className="h-3.5 w-3.5" /> New PO
+            </Button>
+          ) : null}
+          {hasPermission('purchase.approve') ? (
+            <Button size="sm" onClick={() => { setLinkedPoId(null); setShowGrnForm((v) => !v); setShowPoForm(false); }}>
+              <Plus className="h-3.5 w-3.5" /> Receive GRN
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {error ? <ErrorState message={error} onRetry={load} /> : null}
+
+      {showPoForm ? (
+        <Card>
+          <h2 className="mb-3 text-sm font-semibold">Create Purchase Order</h2>
+          <form onSubmit={onCreatePo} className="grid gap-3 md:grid-cols-4">
+            <Select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} required>
+              <option value="">Select Supplier...</option>
+              {suppliers.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </Select>
+            <Select value={medicineId} onChange={(e) => setMedicineId(e.target.value)} required>
+              <option value="">Select Medicine...</option>
+              {medicines.map((m) => (
+                <option key={m.id} value={m.id}>{m.brandName} ({m.localSku})</option>
+              ))}
+            </Select>
+            <Input type="number" min={1} required placeholder="Order Qty *" value={billedQty} onChange={(e) => setBilledQty(e.target.value)} />
+            <Input type="number" step="0.01" required placeholder="Expected Rate/Unit *" value={purchaseRate} onChange={(e) => setPurchaseRate(e.target.value)} />
+            <div className="md:col-span-4 flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setShowPoForm(false)}>Cancel</Button>
+              <Button type="submit">Save Purchase Order</Button>
+            </div>
+          </form>
+        </Card>
+      ) : null}
+
+      {linkedPoId && showGrnForm ? (
+        <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-2 text-xs font-medium text-teal-800 dark:border-teal-900 dark:bg-teal-950/40 dark:text-teal-200">
+          Receiving against linked Purchase Order — posting this GRN will mark the PO as RECEIVED.
+        </div>
+      ) : null}
 
       {showGrnForm ? (
         <Card>
@@ -180,9 +289,57 @@ export default function PharmacyPurchasesPage() {
         </Card>
       ) : null}
 
+      {tab === 'orders' ? (
+        <Card>
+          {loading ? (
+            <TableSkeleton rows={5} cols={5} />
+          ) : orders.length === 0 ? (
+            <EmptyState title="No purchase orders yet" description="Click New PO to create an order and later convert it directly into a GRN." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-200 uppercase text-slate-500 dark:border-slate-800">
+                  <tr>
+                    <th className="py-2 pr-4">PO No</th>
+                    <th className="py-2 pr-4">Supplier</th>
+                    <th className="py-2 pr-4">Items Ordered</th>
+                    <th className="py-2 pr-4">Status</th>
+                    <th className="py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {orders.map((po) => (
+                    <tr key={po.id}>
+                      <td className="py-2.5 pr-4 font-mono font-semibold">{po.poNumber}</td>
+                      <td className="py-2.5 pr-4">{po.supplier.name}</td>
+                      <td className="py-2.5 pr-4">
+                        {po.items.map((it, idx) => (
+                          <Badge key={idx} tone="info" className="mr-1">
+                            {it.medicine.brandName}: {it.orderedQtyUnits} @ ₹{it.expectedUnitRate}
+                          </Badge>
+                        ))}
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <Badge tone={po.status === 'RECEIVED' ? 'success' : 'warning'}>{po.status}</Badge>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        {po.status === 'OPEN' && hasPermission('purchase.approve') ? (
+                          <Button size="sm" variant="outline" onClick={() => receiveFromPo(po)}>Receive GRN</Button>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      ) : (
       <Card>
         {loading ? (
-          <LoadingState />
+          <TableSkeleton rows={5} cols={6} />
         ) : grns.length === 0 ? (
           <EmptyState title="No GRNs posted yet" description="Ensure you have added a Supplier and Medicine first, then click Receive GRN." />
         ) : (
@@ -220,6 +377,7 @@ export default function PharmacyPurchasesPage() {
           </div>
         )}
       </Card>
+      )}
     </div>
   );
 }
