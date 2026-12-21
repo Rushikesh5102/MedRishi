@@ -29,6 +29,11 @@ export class PublicPortalController {
     return this.publicPortal.getPackDetail(packId);
   }
 
+  @Get('medicines/packs/:packId/similar')
+  findSimilarMedicines(@Param('packId', ParseUUIDPipe) packId: string) {
+    return this.publicPortal.findSimilarMedicines(packId);
+  }
+
   @Get('conditions')
   listConditions(@Query('q') q?: string, @Query('category') category?: string) {
     return this.publicPortal.listConditions(q, category);

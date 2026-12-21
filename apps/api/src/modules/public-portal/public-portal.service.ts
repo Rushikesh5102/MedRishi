@@ -51,32 +51,173 @@ export class PublicPortalService {
       take: 40,
     });
 
+    const productIds = Array.from(new Set(packs.map((p) => p.productId)));
+    const provs = productIds.length
+      ? await this.prisma.client.sourceProvenance.findMany({
+          where: { entityType: 'medicine_product', entityId: { in: productIds } },
+          select: { entityId: true, sourceName: true, rawPayloadJson: true },
+        })
+      : [];
+    const provMap = new Map<
+      string,
+      { sourceName: string; category: string | null; usageSummary: string | null; sideEffects: string | null }
+    >();
+    for (const pr of provs) {
+      if (provMap.has(pr.entityId)) continue;
+      const raw = (pr.rawPayloadJson ?? {}) as Record<string, unknown>;
+      provMap.set(pr.entityId, {
+        sourceName: pr.sourceName,
+        category: typeof raw.category === 'string' ? raw.category : null,
+        usageSummary: typeof raw.usageSummary === 'string' ? raw.usageSummary : null,
+        sideEffects: typeof raw.sideEffects === 'string' ? raw.sideEffects : null,
+      });
+    }
+
     return {
       query: q,
       searchType: type,
       medicalDisclaimer: PUBLIC_NON_PRESCRIPTIVE_NOTICE,
-      items: packs.map((p) => ({
-        packId: p.id,
-        productId: p.productId,
-        brandName: p.product.brandName,
-        compositionSummary: p.product.formulation.compositionSummary,
-        dosageForm: p.product.formulation.dosageForm,
-        route: p.product.formulation.route,
-        releaseCharacteristic: p.product.formulation.releaseCharacteristic,
-        manufacturerName: p.product.manufacturer.legalName,
-        marketerName: p.product.marketer?.legalName ?? null,
-        packLabel: p.packLabel,
-        unitsPerPack: p.unitsPerPack,
-        gtinBarcode: p.gtinBarcode,
-        mrpReference: p.mrpReference ? Number(p.mrpReference) : null,
-        nppaCeilingPrice: p.nppaCeilingPrice ? Number(p.nppaCeilingPrice) : null,
-        isNlemScheduled: p.isNlemScheduled,
-        scheduleClass: p.product.scheduleClass,
-        isBanned: p.product.isBanned,
-        banNotificationRef: p.product.banNotificationRef,
-        verificationStatus: p.product.verificationStatus,
-        lastVerifiedAt: p.product.lastVerifiedAt.toISOString(),
-      })),
+      items: packs.map((p) => {
+        const meta = provMap.get(p.productId);
+        return {
+          packId: p.id,
+          productId: p.productId,
+          brandName: p.product.brandName,
+          compositionSummary: p.product.formulation.compositionSummary,
+          dosageForm: p.product.formulation.dosageForm,
+          route: p.product.formulation.route,
+          releaseCharacteristic: p.product.formulation.releaseCharacteristic,
+          manufacturerName: p.product.manufacturer.legalName,
+          marketerName: p.product.marketer?.legalName ?? null,
+          packLabel: p.packLabel,
+          unitsPerPack: p.unitsPerPack,
+          gtinBarcode: p.gtinBarcode,
+          mrpReference: p.mrpReference ? Number(p.mrpReference) : null,
+          nppaCeilingPrice: p.nppaCeilingPrice ? Number(p.nppaCeilingPrice) : null,
+          isNlemScheduled: p.isNlemScheduled,
+          scheduleClass: p.product.scheduleClass,
+          isBanned: p.product.isBanned,
+          banNotificationRef: p.product.banNotificationRef,
+          verificationStatus: p.product.verificationStatus,
+          lastVerifiedAt: p.product.lastVerifiedAt.toISOString(),
+          sourceName: meta?.sourceName ?? null,
+          category: meta?.category ?? p.product.formulation.ingredients[0]?.ingredient.therapeuticClass ?? null,
+          usageSummary: meta?.usageSummary ?? null,
+          sideEffects: meta?.sideEffects ?? null,
+        };
+      }),
+    };
+  }
+
+  async findSimilarMedicines(packId: string) {
+    const selected = await this.prisma.client.medicinePack.findFirst({
+      where: { id: packId, product: { verificationStatus: 'VERIFIED' } },
+      include: {
+        product: {
+          include: {
+            manufacturer: true,
+            formulation: {
+              include: {
+                ingredients: {
+                  include: { ingredient: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!selected) {
+      throw new NotFoundException({
+        code: 'PUBLIC_MEDICINE_NOT_FOUND',
+        message: 'Medicine pack not found in the Global Medicine Database.',
+      });
+    }
+
+    const formulationId = selected.product.formulationId;
+    const ingredientIds = selected.product.formulation.ingredients.map((i) => i.ingredientId);
+
+    const [exactPacks, relatedPacks, selectedProv] = await Promise.all([
+      this.prisma.client.medicinePack.findMany({
+        where: {
+          id: { not: selected.id },
+          product: {
+            verificationStatus: 'VERIFIED',
+            formulationId,
+          },
+        },
+        include: {
+          product: { include: { manufacturer: true, formulation: true } },
+        },
+        orderBy: { product: { brandName: 'asc' } },
+        take: 40,
+      }),
+      ingredientIds.length > 0
+        ? this.prisma.client.medicinePack.findMany({
+            where: {
+              id: { not: selected.id },
+              product: {
+                verificationStatus: 'VERIFIED',
+                formulationId: { not: formulationId },
+                formulation: {
+                  ingredients: { some: { ingredientId: { in: ingredientIds } } },
+                },
+              },
+            },
+            include: {
+              product: { include: { manufacturer: true, formulation: true } },
+            },
+            orderBy: { product: { brandName: 'asc' } },
+            take: 25,
+          })
+        : Promise.resolve([]),
+      this.prisma.client.sourceProvenance.findFirst({
+        where: { entityType: 'medicine_product', entityId: selected.productId },
+        select: { sourceName: true, sourceUrl: true, rawPayloadJson: true },
+      }),
+    ]);
+
+    const raw = (selectedProv?.rawPayloadJson ?? {}) as Record<string, unknown>;
+
+    const mapPack = (p: (typeof exactPacks)[number]) => ({
+      packId: p.id,
+      productId: p.productId,
+      brandName: p.product.brandName,
+      compositionSummary: p.product.formulation.compositionSummary,
+      dosageForm: p.product.formulation.dosageForm,
+      route: p.product.formulation.route,
+      releaseCharacteristic: p.product.formulation.releaseCharacteristic,
+      manufacturerName: p.product.manufacturer.legalName,
+      packLabel: p.packLabel,
+      scheduleClass: p.product.scheduleClass,
+    });
+
+    return {
+      selected: {
+        packId: selected.id,
+        productId: selected.productId,
+        brandName: selected.product.brandName,
+        compositionSummary: selected.product.formulation.compositionSummary,
+        dosageForm: selected.product.formulation.dosageForm,
+        route: selected.product.formulation.route,
+        releaseCharacteristic: selected.product.formulation.releaseCharacteristic,
+        manufacturerName: selected.product.manufacturer.legalName,
+        packLabel: selected.packLabel,
+        scheduleClass: selected.product.scheduleClass,
+        sourceName: selectedProv?.sourceName ?? null,
+        sourceUrl: selectedProv?.sourceUrl ?? null,
+        category:
+          typeof raw.category === 'string'
+            ? raw.category
+            : selected.product.formulation.ingredients[0]?.ingredient.therapeuticClass ?? null,
+        usageSummary: typeof raw.usageSummary === 'string' ? raw.usageSummary : null,
+        sideEffects: typeof raw.sideEffects === 'string' ? raw.sideEffects : null,
+      },
+      exactSameComposition: exactPacks.map(mapPack),
+      relatedSameIngredient: relatedPacks.map(mapPack),
+      safetyNotice:
+        'Exact composition matches share the listed active salt, strength, dosage form, and release type. Always verify with a registered pharmacist or prescribing doctor before substituting any medicine.',
     };
   }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Building2, Database, FlaskConical, GitCompare, Layers, Pill, Search, ShieldCheck } from 'lucide-react';
+import { Building2, Database, FlaskConical, GitCompare, Info, Layers, Pill, Search, ShieldAlert, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Input, LoadingState, Select } from '@medrishi/ui';
 import { apiRequest } from '@/lib/api';
 
@@ -24,6 +24,36 @@ interface PublicMedicineItem {
   isBanned: boolean;
   banNotificationRef: string | null;
   verificationStatus: string;
+  sourceName?: string | null;
+  category?: string | null;
+  usageSummary?: string | null;
+  sideEffects?: string | null;
+}
+
+interface SimilarMedicineRow {
+  packId: string;
+  productId: string;
+  brandName: string;
+  compositionSummary: string;
+  dosageForm: string;
+  route: string;
+  releaseCharacteristic: string;
+  manufacturerName: string;
+  packLabel: string;
+  scheduleClass: string;
+}
+
+interface SimilarMedicinesResponse {
+  selected: SimilarMedicineRow & {
+    sourceName: string | null;
+    sourceUrl: string | null;
+    category: string | null;
+    usageSummary: string | null;
+    sideEffects: string | null;
+  };
+  exactSameComposition: SimilarMedicineRow[];
+  relatedSameIngredient: SimilarMedicineRow[];
+  safetyNotice: string;
 }
 
 interface PublicCatalogStats {
@@ -49,6 +79,8 @@ export default function PublicMedicineSearchPage() {
   const [stats, setStats] = useState<PublicCatalogStats | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compared, setCompared] = useState<PublicMedicineItem[] | null>(null);
+  const [similarData, setSimilarData] = useState<SimilarMedicinesResponse | null>(null);
+  const [similarLoading, setSimilarLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -94,6 +126,19 @@ export default function PublicMedicineSearchPage() {
     }
   }
 
+  async function openSimilar(packId: string) {
+    setSimilarLoading(true);
+    setSimilarData(null);
+    try {
+      const res = await apiRequest<SimilarMedicinesResponse>(`/public/medicines/packs/${packId}/similar`);
+      setSimilarData(res);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSimilarLoading(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Elevated Hero Banner */}
@@ -115,7 +160,7 @@ export default function PublicMedicineSearchPage() {
             Public Medicine Search &amp; Transparency
           </h1>
           <p className="text-sm text-slate-300 sm:text-base">
-            Search verified brand names, generic salt compositions, manufacturers, GTIN barcodes, and NPPA/MRP reference prices — with zero login required.
+            Search verified Indian &amp; global medicines by brand name, exact salt composition, manufacturer, or use — and instantly find medicines with the same salt composition. Prices are intentionally excluded from open reference data.
           </p>
         </div>
 
@@ -207,7 +252,7 @@ export default function PublicMedicineSearchPage() {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search e.g. Paracetamol, Dolo, Cipla, or 890..."
+            placeholder="Search e.g. Augmentin, Azithral, Metformin, Paracetamol, Cipla..."
             className="flex-1 min-w-[220px]"
           />
           <Button type="submit">
@@ -307,10 +352,26 @@ export default function PublicMedicineSearchPage() {
                 <div>
                   <strong>Manufacturer:</strong> {item.manufacturerName}
                 </div>
+                {item.category ? (
+                  <div>
+                    <strong>Category:</strong> {item.category}
+                  </div>
+                ) : null}
+                {item.usageSummary ? (
+                  <p className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] leading-relaxed text-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+                    <Info className="mr-1 inline h-3 w-3 text-teal-600 dark:text-teal-400" />
+                    {item.usageSummary}
+                  </p>
+                ) : null}
                 <div className="flex flex-wrap gap-3">
                   <span>
                     <strong>Schedule:</strong> {item.scheduleClass}
                   </span>
+                  {item.sourceName ? (
+                    <span>
+                      <strong>Source:</strong> {item.sourceName}
+                    </span>
+                  ) : null}
                   {item.mrpReference !== null && (
                     <span>
                       <strong>MRP Ref:</strong> INR {item.mrpReference}
@@ -329,19 +390,158 @@ export default function PublicMedicineSearchPage() {
                 </div>
               </div>
 
-              <div className="pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <Button size="sm" variant="outline" onClick={() => void openSimilar(item.packId)}>
+                  <Sparkles className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                  Find Similar &amp; Uses
+                </Button>
                 <button
                   type="button"
                   onClick={() => toggleCompare(item.packId)}
                   className="text-xs font-medium text-teal-700 hover:underline dark:text-teal-400"
                 >
-                  {compareIds.includes(item.packId) ? 'Remove from comparison' : '+ Add to compare (2–4)'}
+                  {compareIds.includes(item.packId) ? 'Remove from compare' : '+ Compare (2–4)'}
                 </button>
               </div>
             </Card>
           ))}
         </div>
       )}
+
+      {/* Find Similar Medicines & Usage Modal */}
+      {similarLoading || similarData ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Similar Medicines and Usage Reference"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]"
+          onClick={() => {
+            setSimilarData(null);
+            setSimilarLoading(false);
+          }}
+        >
+          <div
+            className="max-h-[86vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+              <div>
+                <h2 className="text-base font-bold">
+                  {similarData ? similarData.selected.brandName : 'Loading similar medicines...'}
+                </h2>
+                {similarData ? (
+                  <p className="text-xs font-medium text-teal-700 dark:text-teal-400">
+                    {similarData.selected.compositionSummary} · {similarData.selected.dosageForm} ({similarData.selected.releaseCharacteristic})
+                  </p>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSimilarData(null);
+                  setSimilarLoading(false);
+                }}
+                aria-label="Close"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[70vh] space-y-5 overflow-y-auto px-5 py-4 text-xs">
+              {similarLoading ? (
+                <LoadingState label="Matching exact salt compositions & related medicines..." />
+              ) : similarData ? (
+                <>
+                  <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{similarData.safetyNotice}</span>
+                  </div>
+
+                  {similarData.selected.usageSummary || similarData.selected.sideEffects || similarData.selected.category ? (
+                    <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-slate-900 dark:text-white">Educational Usage &amp; Details</span>
+                        {similarData.selected.category ? <Badge tone="info">{similarData.selected.category}</Badge> : null}
+                        {similarData.selected.sourceName ? <Badge tone="neutral">Source: {similarData.selected.sourceName}</Badge> : null}
+                      </div>
+                      {similarData.selected.usageSummary ? (
+                        <p className="leading-relaxed text-slate-700 dark:text-slate-300">
+                          <strong>What it is used for:</strong> {similarData.selected.usageSummary}
+                        </p>
+                      ) : null}
+                      {similarData.selected.sideEffects ? (
+                        <p className="text-slate-600 dark:text-slate-400">
+                          <strong>Common side effects listed:</strong> {similarData.selected.sideEffects}
+                        </p>
+                      ) : null}
+                      {similarData.selected.sourceUrl ? (
+                        <a
+                          href={similarData.selected.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-block text-[11px] font-medium text-teal-700 hover:underline dark:text-teal-400"
+                        >
+                          View data source attribution ↗
+                        </a>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <div>
+                    <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                      Exact Same Salt Composition ({similarData.exactSameComposition.length})
+                    </h3>
+                    {similarData.exactSameComposition.length === 0 ? (
+                      <p className="rounded-lg border border-slate-200 p-3 text-slate-500 dark:border-slate-800">
+                        No other brands in the current catalog match this exact salt + strength + dosage form.
+                      </p>
+                    ) : (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {similarData.exactSameComposition.map((m) => (
+                          <div key={m.packId} className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+                            <div className="font-semibold text-slate-900 dark:text-white">{m.brandName}</div>
+                            <div className="text-[11px] text-emerald-700 dark:text-emerald-400">{m.compositionSummary}</div>
+                            <div className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                              {m.manufacturerName} · {m.packLabel}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <h3 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-200">
+                      Related Medicines — Same Ingredient, Different Strength / Form / Combination ({similarData.relatedSameIngredient.length})
+                    </h3>
+                    <p className="mb-2 text-[11px] text-slate-500">
+                      These are NOT exact equivalents. Always check exact strength, combination salts, and dosage form.
+                    </p>
+                    {similarData.relatedSameIngredient.length === 0 ? (
+                      <p className="rounded-lg border border-slate-200 p-3 text-slate-500 dark:border-slate-800">
+                        No related ingredient matches found.
+                      </p>
+                    ) : (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {similarData.relatedSameIngredient.map((m) => (
+                          <div key={m.packId} className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950/50">
+                            <div className="font-semibold text-slate-900 dark:text-white">{m.brandName}</div>
+                            <div className="text-[11px] text-teal-700 dark:text-teal-400">{m.compositionSummary}</div>
+                            <div className="mt-1 text-[11px] text-slate-500">
+                              {m.dosageForm} ({m.releaseCharacteristic}) · {m.manufacturerName}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
