@@ -1,5 +1,11 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { DEFAULT_CHART_OF_ACCOUNTS, DEFAULT_PHARMACY_ROLES, generateUuidV7 } from '@medrishi/shared';
+import { ConflictException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  DEFAULT_CHART_OF_ACCOUNTS,
+  DEFAULT_PHARMACY_ROLES,
+  PERMISSION_CATALOG,
+  generateUuidV7,
+} from '@medrishi/shared';
+import type { PermissionKey } from '@medrishi/types';
 import type {
   CreateOrganizationInput,
   CreatePlatformUserInput,
@@ -101,10 +107,10 @@ export class PlatformControlService {
 
     const [rows, countRows] = await Promise.all([
       this.prisma.client.$queryRaw<OrgSummaryRow[]>`
-        SELECT * FROM platform.list_organizations_summary(${statusParam}, ${searchParam}, ${params.limit}, ${offset})
+        SELECT * FROM platform.list_organizations_summary(${statusParam}::text, ${searchParam}::text, ${Number(params.limit)}::integer, ${Number(offset)}::integer)
       `,
       this.prisma.client.$queryRaw<Array<{ count_organizations_summary: bigint }>>`
-        SELECT platform.count_organizations_summary(${statusParam}, ${searchParam})
+        SELECT platform.count_organizations_summary(${statusParam}::text, ${searchParam}::text)
       `,
     ]);
 
@@ -428,5 +434,311 @@ export class PlatformControlService {
       items,
       __pagination: { total, page: params.page, limit: params.limit },
     };
+  }
+
+  // --- DEVELOPER PER-PHARMACY CREDENTIAL & ACCESS MANAGEMENT ---
+
+  async listOrganizationRoles(orgId: string) {
+    return this.prisma.withTenant(orgId, async (tx) => {
+      const roles = await tx.role.findMany({
+        where: { organizationId: orgId },
+        include: { rolePermissions: { select: { permissionKey: true } } },
+        orderBy: [{ isSystem: 'desc' }, { name: 'asc' }],
+      });
+      return {
+        permissionCatalog: PERMISSION_CATALOG,
+        roles: roles.map((r) => ({
+          id: r.id,
+          code: r.code,
+          name: r.name,
+          description: r.description,
+          isSystem: r.isSystem,
+          permissions: r.rolePermissions.map((rp) => rp.permissionKey as PermissionKey),
+        })),
+      };
+    });
+  }
+
+  async listOrganizationUsers(orgId: string) {
+    return this.prisma.withTenant(orgId, async (tx) => {
+      const users = await tx.tenantUser.findMany({
+        where: { organizationId: orgId },
+        include: {
+          branchRoles: {
+            include: {
+              branch: { select: { id: true, code: true, name: true } },
+              role: {
+                select: {
+                  id: true,
+                  code: true,
+                  name: true,
+                  rolePermissions: { select: { permissionKey: true } },
+                },
+              },
+            },
+          },
+          permissionOverrides: { select: { permissionKey: true, effect: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      return users.map((u) => {
+        const permSet = new Set<string>();
+        for (const br of u.branchRoles) {
+          for (const rp of br.role.rolePermissions) permSet.add(rp.permissionKey);
+        }
+        for (const ov of u.permissionOverrides) {
+          if (ov.effect === 'GRANT') permSet.add(ov.permissionKey);
+          else if (ov.effect === 'DENY') permSet.delete(ov.permissionKey);
+        }
+        return {
+          id: u.id,
+          email: u.email,
+          fullName: u.fullName,
+          status: u.status,
+          branchAccessScope: u.branchAccessScope,
+          mfaEnabled: u.mfaEnabled,
+          pharmacistRegNo: u.pharmacistRegNo,
+          lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
+          createdAt: u.createdAt.toISOString(),
+          roles: u.branchRoles.map((br) => ({
+            roleId: br.role.id,
+            roleCode: br.role.code,
+            roleName: br.role.name,
+            branchId: br.branch?.id ?? null,
+            branchCode: br.branch?.code ?? null,
+            branchName: br.branch?.name ?? null,
+          })),
+          permissionOverrides: u.permissionOverrides.map((ov) => ({
+            permissionKey: ov.permissionKey as PermissionKey,
+            effect: ov.effect as 'GRANT' | 'DENY',
+          })),
+          effectivePermissions: Array.from(permSet).sort() as PermissionKey[],
+        };
+      });
+    });
+  }
+
+  async createOrganizationUser(
+    orgId: string,
+    input: {
+      fullName: string;
+      email: string;
+      password: string;
+      roleId: string;
+      branchAccessScope: 'ALL_BRANCHES' | 'ASSIGNED_BRANCHES';
+      branchIds: string[];
+    },
+    actorUserId: string,
+    meta: RequestMeta,
+  ) {
+    const existing = await this.prisma.client.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM tenant.auth_lookup_user_by_email(${input.email})
+    `;
+    if (existing.length > 0) {
+      throw new ConflictException({ code: 'EMAIL_EXISTS', message: 'Email is already registered in the platform' });
+    }
+
+    const passwordHash = await this.crypto.hashPassword(input.password);
+    const userId = generateUuidV7();
+
+    await this.prisma.withTenant(orgId, async (tx) => {
+      const role = await tx.role.findFirst({ where: { id: input.roleId, organizationId: orgId } });
+      if (!role) {
+        throw new NotFoundException({ code: 'ROLE_NOT_FOUND', message: 'Role not found in this organization' });
+      }
+      await tx.tenantUser.create({
+        data: {
+          id: userId,
+          organizationId: orgId,
+          email: input.email,
+          fullName: input.fullName,
+          passwordHash,
+          status: 'ACTIVE',
+          branchAccessScope: input.branchAccessScope,
+        },
+      });
+      if (input.branchAccessScope === 'ALL_BRANCHES' || input.branchIds.length === 0) {
+        await tx.userBranchRole.create({
+          data: { id: generateUuidV7(), organizationId: orgId, userId, roleId: role.id, branchId: null },
+        });
+      } else {
+        await tx.userBranchRole.createMany({
+          data: input.branchIds.map((bId) => ({
+            id: generateUuidV7(),
+            organizationId: orgId,
+            userId,
+            roleId: role.id,
+            branchId: bId,
+          })),
+        });
+      }
+    });
+
+    await this.audit.record({
+      actorDomain: 'PLATFORM',
+      actorUserId,
+      organizationId: orgId,
+      action: 'PLATFORM_TENANT_USER_CREATED',
+      resourceType: 'tenant_user',
+      resourceId: userId,
+      correlationId: meta.correlationId,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      metadata: { email: input.email, roleId: input.roleId, branchAccessScope: input.branchAccessScope },
+    });
+
+    const list = await this.listOrganizationUsers(orgId);
+    return list.find((u) => u.id === userId);
+  }
+
+  async updateOrganizationUserStatus(
+    orgId: string,
+    userId: string,
+    status: 'ACTIVE' | 'INACTIVE',
+    reason: string,
+    actorUserId: string,
+    meta: RequestMeta,
+  ) {
+    await this.prisma.withTenant(orgId, async (tx) => {
+      const user = await tx.tenantUser.findFirst({ where: { id: userId, organizationId: orgId } });
+      if (!user) {
+        throw new NotFoundException({ code: 'TENANT_USER_NOT_FOUND', message: 'Credential not found in organization' });
+      }
+      await tx.tenantUser.update({
+        where: { id: userId },
+        data: { status, ...(status === 'INACTIVE' ? { lockedUntil: null } : {}) },
+      });
+      if (status === 'INACTIVE') {
+        const sessions = await tx.tenantSession.findMany({
+          where: { userId, organizationId: orgId, revokedAt: null },
+          select: { id: true },
+        });
+        await tx.tenantSession.updateMany({
+          where: { userId, organizationId: orgId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+        for (const s of sessions) {
+          await this.redis.client.set(`revoked:tenant:session:${s.id}`, '1', 'EX', 86400);
+        }
+      }
+    });
+
+    await this.audit.record({
+      actorDomain: 'PLATFORM',
+      actorUserId,
+      organizationId: orgId,
+      action: 'PLATFORM_TENANT_USER_STATUS_UPDATED',
+      resourceType: 'tenant_user',
+      resourceId: userId,
+      correlationId: meta.correlationId,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      metadata: { status, reason },
+    });
+
+    return { id: userId, status };
+  }
+
+  async updateOrganizationUserPermissions(
+    orgId: string,
+    userId: string,
+    overrides: Array<{ permissionKey: PermissionKey; effect: 'GRANT' | 'DENY' }>,
+    actorUserId: string,
+    meta: RequestMeta,
+  ) {
+    const validKeys = new Set(PERMISSION_CATALOG.map((p) => p.key));
+    for (const ov of overrides) {
+      if (!validKeys.has(ov.permissionKey)) {
+        throw new BadRequestException({ code: 'INVALID_PERMISSION_KEY', message: `Unknown permission: ${ov.permissionKey}` });
+      }
+    }
+
+    await this.prisma.withTenant(orgId, async (tx) => {
+      const user = await tx.tenantUser.findFirst({ where: { id: userId, organizationId: orgId } });
+      if (!user) {
+        throw new NotFoundException({ code: 'TENANT_USER_NOT_FOUND', message: 'Credential not found in organization' });
+      }
+      await tx.userPermissionOverride.deleteMany({ where: { userId, organizationId: orgId } });
+      if (overrides.length > 0) {
+        await tx.userPermissionOverride.createMany({
+          data: overrides.map((ov) => ({
+            id: generateUuidV7(),
+            organizationId: orgId,
+            userId,
+            permissionKey: ov.permissionKey,
+            effect: ov.effect,
+          })),
+        });
+      }
+    });
+
+    await this.audit.record({
+      actorDomain: 'PLATFORM',
+      actorUserId,
+      organizationId: orgId,
+      action: 'PLATFORM_TENANT_USER_PERMISSIONS_UPDATED',
+      resourceType: 'tenant_user',
+      resourceId: userId,
+      correlationId: meta.correlationId,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      metadata: { overrideCount: overrides.length },
+    });
+
+    const list = await this.listOrganizationUsers(orgId);
+    return list.find((u) => u.id === userId);
+  }
+
+  async updatePlatformUserRoleStatus(
+    userId: string,
+    input: { role?: 'SUPER_ADMIN' | 'PLATFORM_ENGINEER' | 'CATALOG_CURATOR' | 'SUPPORT_AUDITED'; status?: 'ACTIVE' | 'SUSPENDED' },
+    actorUserId: string,
+    meta: RequestMeta,
+  ) {
+    if (userId === actorUserId && input.status === 'SUSPENDED') {
+      throw new BadRequestException({ code: 'SELF_SUSPEND_FORBIDDEN', message: 'You cannot suspend your own operator account' });
+    }
+    const existing = await this.prisma.client.platformUser.findUnique({ where: { id: userId } });
+    if (!existing) {
+      throw new NotFoundException({ code: 'PLATFORM_USER_NOT_FOUND', message: 'Platform operator not found' });
+    }
+
+    const updated = await this.prisma.client.platformUser.update({
+      where: { id: userId },
+      data: {
+        ...(input.role ? { role: input.role } : {}),
+        ...(input.status ? { status: input.status } : {}),
+      },
+      select: { id: true, email: true, fullName: true, role: true, status: true, mfaEnabled: true },
+    });
+
+    if (input.status === 'SUSPENDED') {
+      const sessions = await this.prisma.client.platformSession.findMany({
+        where: { userId, revokedAt: null },
+        select: { id: true },
+      });
+      await this.prisma.client.platformSession.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      for (const s of sessions) {
+        await this.redis.client.set(`revoked:platform:session:${s.id}`, '1', 'EX', 86400);
+      }
+    }
+
+    await this.audit.record({
+      actorDomain: 'PLATFORM',
+      actorUserId,
+      action: 'PLATFORM_USER_UPDATED',
+      resourceType: 'platform_user',
+      resourceId: userId,
+      correlationId: meta.correlationId,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      metadata: { role: input.role, status: input.status },
+    });
+
+    return updated;
   }
 }

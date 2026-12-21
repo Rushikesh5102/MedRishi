@@ -50,6 +50,34 @@ const mfaCodeSchema = z.object({
   totpCode: z.string().regex(/^\d{6}$/),
 });
 
+const createOrgUserSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(255).toLowerCase(),
+  password: z.string().min(8).max(128),
+  roleId: z.string().uuid(),
+  branchAccessScope: z.enum(['ALL_BRANCHES', 'ASSIGNED_BRANCHES']).default('ALL_BRANCHES'),
+  branchIds: z.array(z.string().uuid()).default([]),
+});
+
+const updateTenantUserStatusSchema = z.object({
+  status: z.enum(['ACTIVE', 'INACTIVE']),
+  reason: z.string().trim().min(3).max(300),
+});
+
+const updateTenantUserOverridesSchema = z.object({
+  overrides: z.array(
+    z.object({
+      permissionKey: z.string().min(2).max(80),
+      effect: z.enum(['GRANT', 'DENY']),
+    }),
+  ),
+});
+
+const updatePlatformUserRoleStatusSchema = z.object({
+  role: z.enum(['SUPER_ADMIN', 'PLATFORM_ENGINEER', 'CATALOG_CURATOR', 'SUPPORT_AUDITED']).optional(),
+  status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
+});
+
 @Controller('platform')
 export class PlatformController {
   constructor(
@@ -172,6 +200,79 @@ export class PlatformController {
     @Req() req: PlatformRequest,
   ) {
     return this.controlService.updateOrganizationStatus(id, body, req.platformUser!.sub, this.extractMeta(req));
+  }
+
+  @Get('organizations/:id/roles')
+  @UseGuards(PlatformJwtGuard, PlatformRoleGuard)
+  @RequirePlatformRoles('SUPER_ADMIN', 'PLATFORM_ENGINEER')
+  listOrganizationRoles(@Param('id', ParseUUIDPipe) id: string) {
+    return this.controlService.listOrganizationRoles(id);
+  }
+
+  @Get('organizations/:id/users')
+  @UseGuards(PlatformJwtGuard, PlatformRoleGuard)
+  @RequirePlatformRoles('SUPER_ADMIN', 'PLATFORM_ENGINEER')
+  listOrganizationUsers(@Param('id', ParseUUIDPipe) id: string) {
+    return this.controlService.listOrganizationUsers(id);
+  }
+
+  @Post('organizations/:id/users')
+  @UseGuards(PlatformJwtGuard, PlatformRoleGuard)
+  @RequirePlatformRoles('SUPER_ADMIN', 'PLATFORM_ENGINEER')
+  createOrganizationUser(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(createOrgUserSchema)) body: z.infer<typeof createOrgUserSchema>,
+    @Req() req: PlatformRequest,
+  ) {
+    return this.controlService.createOrganizationUser(id, body, req.platformUser!.sub, this.extractMeta(req));
+  }
+
+  @Patch('organizations/:id/users/:userId/status')
+  @UseGuards(PlatformJwtGuard, PlatformRoleGuard)
+  @RequirePlatformRoles('SUPER_ADMIN', 'PLATFORM_ENGINEER')
+  updateOrganizationUserStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body(new ZodValidationPipe(updateTenantUserStatusSchema)) body: z.infer<typeof updateTenantUserStatusSchema>,
+    @Req() req: PlatformRequest,
+  ) {
+    return this.controlService.updateOrganizationUserStatus(
+      id,
+      userId,
+      body.status,
+      body.reason,
+      req.platformUser!.sub,
+      this.extractMeta(req),
+    );
+  }
+
+  @Patch('organizations/:id/users/:userId/permissions')
+  @UseGuards(PlatformJwtGuard, PlatformRoleGuard)
+  @RequirePlatformRoles('SUPER_ADMIN', 'PLATFORM_ENGINEER')
+  updateOrganizationUserPermissions(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body(new ZodValidationPipe(updateTenantUserOverridesSchema)) body: z.infer<typeof updateTenantUserOverridesSchema>,
+    @Req() req: PlatformRequest,
+  ) {
+    return this.controlService.updateOrganizationUserPermissions(
+      id,
+      userId,
+      body.overrides as Array<{ permissionKey: import('@medrishi/types').PermissionKey; effect: 'GRANT' | 'DENY' }>,
+      req.platformUser!.sub,
+      this.extractMeta(req),
+    );
+  }
+
+  @Patch('users/:userId/role-status')
+  @UseGuards(PlatformJwtGuard, PlatformRoleGuard)
+  @RequirePlatformRoles('SUPER_ADMIN')
+  updatePlatformUserRoleStatus(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body(new ZodValidationPipe(updatePlatformUserRoleStatusSchema)) body: z.infer<typeof updatePlatformUserRoleStatusSchema>,
+    @Req() req: PlatformRequest,
+  ) {
+    return this.controlService.updatePlatformUserRoleStatus(userId, body, req.platformUser!.sub, this.extractMeta(req));
   }
 
   @Get('users')

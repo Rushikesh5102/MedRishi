@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Plus, Search } from 'lucide-react';
 import type { OrganizationSummaryDto } from '@medrishi/types';
-import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingState, Select } from '@medrishi/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Input, Select, TableSkeleton } from '@medrishi/ui';
 import { ApiClientError, apiPagedRequest, apiRequest } from '@/lib/api';
 import { usePlatformAuth } from '@/components/platform-shell';
 
@@ -180,7 +180,7 @@ export default function PlatformOrganizationsPage() {
         </div>
 
         {loading ? (
-          <LoadingState />
+          <TableSkeleton rows={5} cols={6} />
         ) : error ? (
           <ErrorState message={error} onRetry={loadOrgs} />
         ) : orgs.length === 0 ? (
